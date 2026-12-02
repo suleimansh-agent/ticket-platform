@@ -7,8 +7,8 @@ describe('lowestPriceCents', () => {
     expect(
       lowestPriceCents({
         ticketTypes: [
-          { id: 'a', name: 'A', priceCents: 1900 },
-          { id: 'b', name: 'B', priceCents: 900 },
+          { id: 'a', name: 'A', priceCents: 1900, available: 5 },
+          { id: 'b', name: 'B', priceCents: 900, available: 5 },
         ],
       }),
     ).toBe(900)

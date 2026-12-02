@@ -9,6 +9,8 @@ export interface TicketType {
   name: string
   /** Price in minor units (e.g. cents) to avoid floating-point money. */
   priceCents: number
+  /** Tickets of this type still for sale; 0 means sold out. */
+  available: number
 }
 
 export interface Event {
@@ -29,4 +31,29 @@ export interface Event {
 export type EventSummary = Pick<Event, 'id' | 'name' | 'startsAt' | 'timeZone' | 'venue' | 'currency'> & {
   /** Lowest ticket price in minor units, or null when no tickets are defined. */
   priceFromCents: number | null
+}
+
+export interface Buyer {
+  name: string
+  email: string
+}
+
+export interface OrderLine {
+  ticketTypeId: string
+  /** Ticket type name and price at the time of purchase. */
+  name: string
+  unitPriceCents: number
+  quantity: number
+}
+
+export interface Order {
+  /** The order number shown to the buyer, e.g. "TX-7K3P9QAB". */
+  id: string
+  /** What the event looked like when the order was placed. */
+  event: Pick<Event, 'id' | 'name' | 'startsAt' | 'timeZone' | 'venue' | 'currency'>
+  buyer: Buyer
+  lines: OrderLine[]
+  totalCents: number
+  /** ISO 8601 date-time (UTC). */
+  createdAt: string
 }
