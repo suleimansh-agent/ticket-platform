@@ -1,0 +1,153 @@
+// Organizer area: sessions and the form POSTs (sign up, sign in, sign out, create and edit events).
+// Pages themselves are rendered by Vike; when a form has errors, the same page is rendered again
+// with `formState` so it shows the submitted values and messages.
+import { randomBytes } from 'node:crypto'
+import express, { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express'
+import { dummyPasswordHash, hashPassword, verifyPassword } from '../src/auth/password.ts'
+import type { EventRepository } from '../src/data/EventRepository.ts'
+import type { OrganizerRepository } from '../src/data/OrganizerRepository.ts'
+import type { Organizer } from '../src/data/types.ts'
+import { readLoginForm, readSignupForm } from '../src/organizer/accountForms.ts'
+import { applyEventEdit, readEventForm, validateEventForm } from '../src/organizer/eventForm.ts'
+import { safeNextPath, slugify, type FormErrors, type FormState } from '../src/organizer/forms.ts'
+
+export const SESSION_COOKIE = 'tixly_session'
+
+/** Renders the requested URL with Vike; `extra` is added to the page context. */
+export type RenderPage = (req: Request, res: Response, next: NextFunction, extra?: { formState?: FormState<unknown> }) => Promise<void>
+
+export function currentOrganizer(res: Response): Organizer | null {
+  return (res.locals.organizer as Organizer | null | undefined) ?? null
+}
+
+function readCookie(header: string | undefined, name: string): string | undefined {
+  for (const part of header?.split(';') ?? []) {
+    const [key, ...value] = part.trim().split('=')
+    if (key === name) {
+      try {
+        return decodeURIComponent(value.join('='))
+      } catch {
+        return undefined
+      }
+    }
+  }
+  return undefined
+}
+
+/** Sets res.locals.organizer from the session cookie (null when signed out). */
+export function sessionMiddleware(organizers: OrganizerRepository): RequestHandler {
+  return async (req, res, next) => {
+    const token = readCookie(req.headers.cookie, SESSION_COOKIE)
+    res.locals.organizer = (token && (await organizers.getOrganizerBySession(token))) || null
+    next()
+  }
+}
+
+/**
+ * Refuses form posts from other sites. Session cookies are SameSite=Lax (not sent on cross-site POSTs);
+ * this also stops another site from signing a visitor into an account it controls.
+ */
+const sameOriginPosts: RequestHandler = (req, res, next) => {
+  if (req.method !== 'POST') return next()
+  const origin = req.get('origin')
+  if (origin === undefined) return next() // not sent by some older browsers; SameSite still applies
+  const host = req.get('x-forwarded-host') ?? req.get('host')
+  let originHost: string | null = null
+  try {
+    originHost = new URL(origin).host
+  } catch {}
+  if (originHost !== null && originHost === host) return next()
+  res.status(403).type('text').send('Forms can only be sent from this site.')
+}
+
+export interface OrganizerRoutesOptions {
+  events: EventRepository
+  organizers: OrganizerRepository
+  render: RenderPage
+  now?: () => Date
+}
+
+export function organizerRoutes({ events, organizers, render, now = () => new Date() }: OrganizerRoutesOptions): Router {
+  const router = Router()
+  router.use('/organizer', sameOriginPosts, express.urlencoded({ extended: false, limit: '100kb' }))
+
+  async function startSession(req: Request, res: Response, organizerId: string) {
+    const { token, expiresAt } = await organizers.createSession(organizerId)
+    res.cookie(SESSION_COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: req.secure, path: '/', expires: expiresAt })
+  }
+
+  const requireOrganizer: RequestHandler = (req, res, next) => {
+    if (currentOrganizer(res)) return next()
+    res.redirect(303, `/organizer/login?next=${encodeURIComponent(req.originalUrl)}`)
+  }
+
+  router.post('/organizer/signup', async (req, res, next) => {
+    const { values, password, errors } = readSignupForm(req.body ?? {})
+    if (Object.keys(errors).length === 0) {
+      const organizer = await organizers.createOrganizer({ ...values, passwordHash: await hashPassword(password) })
+      if (organizer) {
+        await startSession(req, res, organizer.id)
+        return res.redirect(303, safeNextPath(req.query.next))
+      }
+      errors.email = 'There is already an account with this email. Sign in instead.'
+    }
+    await render(req, res, next, { formState: { values, errors } })
+  })
+
+  router.post('/organizer/login', async (req, res, next) => {
+    const { values, password, errors } = readLoginForm(req.body ?? {})
+    if (Object.keys(errors).length === 0) {
+      const account = await organizers.findByEmail(values.email)
+      // Check a password even for unknown emails, so response times don't reveal who has an account.
+      const valid = await verifyPassword(password, account?.passwordHash ?? dummyPasswordHash)
+      if (account && valid) {
+        await startSession(req, res, account.id)
+        return res.redirect(303, safeNextPath(req.query.next))
+      }
+      errors.form = 'The email or password is not right.'
+    }
+    await render(req, res, next, { formState: { values, errors } })
+  })
+
+  router.post('/organizer/logout', async (req, res) => {
+    const token = readCookie(req.headers.cookie, SESSION_COOKIE)
+    if (token) await organizers.deleteSession(token)
+    res.clearCookie(SESSION_COOKIE, { httpOnly: true, sameSite: 'lax', secure: req.secure, path: '/' })
+    res.redirect(303, '/')
+  })
+
+  router.post('/organizer/events/new', requireOrganizer, async (req, res, next) => {
+    const organizer = currentOrganizer(res)!
+    const values = readEventForm(req.body ?? {})
+    let id: string
+    do id = `${slugify(values.name, 'event')}-${randomBytes(3).toString('hex')}`
+    while (await events.getEvent(id))
+    const result = validateEventForm(values, { id, organizerId: organizer.id, now: now() })
+    if (!result.ok) return render(req, res, next, { formState: { values, errors: result.errors } })
+    await events.saveEvent(result.event)
+    res.redirect(303, `/organizer?saved=${encodeURIComponent(result.event.id)}`)
+  })
+
+  router.post('/organizer/events/:id/edit', requireOrganizer, async (req, res, next) => {
+    const organizer = currentOrganizer(res)!
+    const existing = await events.getEvent(String(req.params.id))
+    // Someone else's (or no) event: render the page, which answers 404 the same way for both.
+    if (!existing || existing.organizerId !== organizer.id) return render(req, res, next)
+    const values = readEventForm(req.body ?? {})
+    const result = validateEventForm(values, { id: existing.id, organizerId: organizer.id, existing, now: now() })
+    if (!result.ok) return render(req, res, next, { formState: { values, errors: result.errors } })
+    // Merge with the stored event atomically, so tickets sold meanwhile are kept.
+    let editErrors: FormErrors | undefined
+    const saved = await events.updateEvent(existing.id, (current) => {
+      if (current.organizerId !== organizer.id) return null
+      const edit = applyEventEdit(current, result.event)
+      if (edit.ok) return edit.event
+      editErrors = edit.errors
+      return null
+    })
+    if (!saved) return render(req, res, next, editErrors && { formState: { values, errors: editErrors } })
+    res.redirect(303, `/organizer?saved=${encodeURIComponent(saved.id)}`)
+  })
+
+  return router
+}

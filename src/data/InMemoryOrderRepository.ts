@@ -1,5 +1,5 @@
-import type { OrderRepository } from './OrderRepository'
-import type { Order } from './types'
+import type { OrderRepository } from './OrderRepository.ts'
+import type { Order } from './types.ts'
 
 /** Keeps orders in process memory. Data resets when the server restarts. */
 export class InMemoryOrderRepository implements OrderRepository {

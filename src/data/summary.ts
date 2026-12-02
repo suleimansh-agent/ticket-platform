@@ -1,4 +1,4 @@
-import type { Event, EventSummary } from './types'
+import type { Event, EventSummary } from './types.ts'
 
 /** Cheapest price among ticket types that still have tickets, or null when none has. */
 export function lowestPriceCents(event: Pick<Event, 'ticketTypes'>): number | null {

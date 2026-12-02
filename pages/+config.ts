@@ -8,4 +8,6 @@ export default {
   title: 'Tixly',
   description: 'Find events and buy tickets.',
   lang: 'en',
+  // The signed-in organizer (or null), set by the server; the header shows it.
+  passToClient: ['organizer'],
 } satisfies Config
