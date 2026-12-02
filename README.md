@@ -2,9 +2,10 @@
 
 A ticketing platform: people buy tickets for events, organizers add their events.
 
-So far: a home page listing events; an event page where people pick tickets and buy them (with a fake payment
-step), ending on an order confirmation page; and an organizer area where organizers sign up, sign in, and add and
-edit their own events and ticket types. Everything is server-side rendered.
+So far: a home page listing events; an event page where people pick tickets (or, at a venue with numbered seats,
+their seats on a seat map) and buy them (with a fake payment step), ending on an order confirmation page; and an
+organizer area where organizers sign up, sign in, and add and edit their own events, ticket types and seat maps.
+Everything is server-side rendered.
 
 ## Stack
 
@@ -62,6 +63,7 @@ src/
   organizer/              Event and account forms: reading and validation, shared by server and forms
   orders/                 Placing orders (server only)
   lib/checkout.ts         Checkout rules shared by browser and server (validation, totals, limits)
+  lib/seats.ts            Seat map helpers shared by browser and server (labels, free seats, order lines, checks)
   lib/format.ts           Price and date formatting
   lib/time.ts             Venue wall-clock time <-> ISO date with offset
   styles.css              Global styles
@@ -78,7 +80,7 @@ const events = await getEventRepository().listEvents()
 ```
 
 - `src/data/EventRepository.ts`: the interface (`listEvents`, `getEvent`, `listEventsByOrganizer`, `saveEvent`,
-  `updateEvent`, `reserveTickets`, `releaseTickets`), all async.
+  `updateEvent`, `reserveTickets`, `releaseTickets`, `reserveSeats`, `releaseSeats`), all async.
 - `src/data/OrderRepository.ts`: the interface for orders (`createOrder`, `getOrder`).
 - `src/data/SqliteEventRepository.ts`, `SqliteOrderRepository.ts` and `OrganizerRepository.ts` (accounts and
   sessions): the stores, one SQLite file through Node's built-in `node:sqlite`. It lives at `data/tixly.db`
@@ -89,9 +91,9 @@ const events = await getEventRepository().listEvents()
   implementations.
 
 To move to another database, write classes implementing these interfaces (e.g. `PostgresEventRepository`) and
-return them from `src/data/index.ts`. Nothing in `pages/` or `src/components/` needs to change. `reserveTickets` and
-`updateEvent` must stay atomic (one transaction; the SQLite store uses `BEGIN IMMEDIATE`), so the last ticket is
-never sold twice and an organizer's edit never loses a sale made while the form was open.
+return them from `src/data/index.ts`. Nothing in `pages/` or `src/components/` needs to change. `reserveTickets`,
+`reserveSeats` and `updateEvent` must stay atomic (one transaction; the SQLite store uses `BEGIN IMMEDIATE`), so the
+last ticket or a seat is never sold twice and an organizer's edit never loses a sale made while the form was open.
 
 Only import `src/data` (except its types) from `+data` hooks or other server code, never from components, so
 storage code is not shipped to the browser.
@@ -108,6 +110,22 @@ Placing an order (`src/orders/placeOrder.ts`) checks the whole request again on 
 the last tickets in the meantime, the buyer gets the current counts back and adjusts the selection. The order number
 (`TX-` and 8 random letters/digits) is the confirmation page's address, `/orders/<number>`: anyone with the link can
 see that order, so treat it like a receipt.
+
+## Seats
+
+A venue may have a seat map (`venue.seatMap` in `src/data/types.ts`): sections (e.g. Stalls, Balcony), each with rows of
+numbered seats. Every seat belongs to one of the event's ticket types (e.g. the front rows are VIP), which gives it its
+price. The seats already sold for an event are its `takenSeatIds`, and for a seated event each type's `available` is
+its number of free seats (`validateSeatMap` in `src/lib/seats.ts` checks this; a test runs it on every sample event).
+The sample "Winter Chamber Concert" has a seat map.
+
+For such an event the page shows the map instead of quantities: free seats in their ticket type's color, picked seats
+dark with a check mark, taken seats grey with a cross (they can't be pressed), up to 10 seats per order
+(`MAX_SEATS_PER_ORDER`). The order then carries `seats` instead of `tickets`; the server takes them with
+`reserveSeats`, all or nothing, and the order lists each seat ("Stalls, row A, seat 5") under its ticket type. If someone
+else bought one of the picked seats in the meantime, nothing is bought: the buyer is told which seat, the map shows it
+taken and it leaves the selection. A seated event can't be bought by quantity, nor an event without a map by seat.
+Events whose venue has no seat map work as before.
 
 Money is stored in minor units (`priceCents`) with an ISO currency code; dates are ISO strings with an offset plus
 the venue's IANA time zone, and are always shown in the venue's local time, so server and browser render the same.
@@ -135,6 +153,13 @@ organizer, so nobody can edit them.
   (`applyEventEdit` in `EventRepository.updateEvent`). The total can't go below what was sold, and a ticket type
   with sales can't be removed (set its total to what was sold to stop selling it). The dashboard shows tickets
   sold per event.
+
+- **Seat maps**: ticking "This venue has numbered seats" turns on the seat map part of the form. The map is
+  described as blocks of rows: a section ("Stalls"), rows (`A-C`, `1-5` or `A, B, D`), seats per row (numbered from
+  1) and a ticket type by name ("VIP"). Each ticket type's total for sale is then its number of seats, and every
+  ticket type needs at least one seat (`src/organizer/seatMapForm.ts`, at most 3000 seats). Seat ids are
+  `<section>-<row>-<number>`, so saving the form again keeps them. Once seats are sold they can't be removed from the
+  map and the event keeps its map; an event that already sold tickets without seats can't get one.
 
 Not built yet: password reset, email verification, rate limiting of sign-in attempts, deleting events, drafts.
 

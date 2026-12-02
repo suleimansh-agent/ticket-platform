@@ -58,3 +58,12 @@ describe('toEventSummary', () => {
     expect(summary).not.toHaveProperty('ticketTypes')
   })
 })
+
+describe('toEventSummary for a seated event', () => {
+  it('leaves the seat map and the taken seats out', () => {
+    const event = sampleEvents.find((e) => e.venue.seatMap)!
+    const summary = toEventSummary(event)
+    expect(summary.venue).toEqual({ name: event.venue.name, city: event.venue.city, address: event.venue.address })
+    expect(summary).not.toHaveProperty('takenSeatIds')
+  })
+})

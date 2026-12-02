@@ -1,4 +1,6 @@
-import type { EventRepository, ReserveTicketsResult, TicketQuantity } from './EventRepository.ts'
+import { isSeated } from '../lib/seats.ts'
+import { releaseSeatsIn, reserveSeatsIn } from './seatReservations.ts'
+import type { EventRepository, ReserveSeatsResult, ReserveTicketsResult, TicketQuantity } from './EventRepository.ts'
 import type { Event } from './types.ts'
 
 /** Keeps events in process memory. Data resets when the server restarts. */
@@ -42,6 +44,7 @@ export class InMemoryEventRepository implements EventRepository {
   async reserveTickets(eventId: string, tickets: readonly TicketQuantity[]): Promise<ReserveTicketsResult> {
     const event = this.events.get(eventId)
     if (!event) return { ok: false, reason: 'event-not-found' }
+    if (isSeated(event)) return { ok: false, reason: 'seated-event', event: structuredClone(event) }
 
     const wanted = sumByType(tickets)
     for (const [ticketTypeId, quantity] of wanted) {
@@ -60,6 +63,21 @@ export class InMemoryEventRepository implements EventRepository {
     if (!event) return
     const released = sumByType(tickets)
     for (const ticketType of event.ticketTypes) ticketType.available += released.get(ticketType.id) ?? 0
+  }
+
+  // Like reserveTickets: check and update run synchronously, so two buyers can't both get a seat.
+  async reserveSeats(eventId: string, seatIds: readonly string[]): Promise<ReserveSeatsResult> {
+    const stored = this.events.get(eventId)
+    if (!stored) return { ok: false, reason: 'event-not-found' }
+    const event = structuredClone(stored)
+    const result = reserveSeatsIn(event, seatIds)
+    if (result.ok) this.events.set(eventId, event)
+    return structuredClone(result)
+  }
+
+  async releaseSeats(eventId: string, seatIds: readonly string[]): Promise<void> {
+    const event = this.events.get(eventId)
+    if (event) releaseSeatsIn(event, seatIds)
   }
 }
 

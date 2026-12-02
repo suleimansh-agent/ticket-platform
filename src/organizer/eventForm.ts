@@ -1,6 +1,8 @@
 import type { Event, TicketType } from '../data/types.ts'
+import { freeSeatCounts, isSeated, listSeats } from '../lib/seats.ts'
 import { isValidTimeZone, isoToZonedLocal, zonedLocalToIso } from '../lib/time.ts'
 import { field, fieldList, slugify, type FormBody, type FormErrors } from './forms.ts'
+import { buildSeatMap, describeSeats, readSeatBlocks, seatCounts, seatMapToBlocks, type SeatBlockValues } from './seatMapForm.ts'
 
 /** Currencies organizers can sell in; all use two decimal places, matching how prices are shown. */
 export const CURRENCIES = ['EUR', 'GBP', 'USD', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'CAD', 'AUD'] as const
@@ -29,6 +31,9 @@ export interface EventFormValues {
   venueAddress: string
   currency: string
   ticketTypes: TicketTypeValues[]
+  /** The venue has numbered seats, described by `seatBlocks`; ticket quantities then come from the seats. */
+  seated: boolean
+  seatBlocks: SeatBlockValues[]
 }
 
 export function emptyEventValues(): EventFormValues {
@@ -42,6 +47,8 @@ export function emptyEventValues(): EventFormValues {
     venueAddress: '',
     currency: 'EUR',
     ticketTypes: [{ id: '', name: 'Standard', price: '', quantity: '' }],
+    seated: false,
+    seatBlocks: [],
   }
 }
 
@@ -61,6 +68,8 @@ export function eventToFormValues(event: Event): EventFormValues {
       price: (t.priceCents / 100).toFixed(2),
       quantity: String(totalForSale(t)),
     })),
+    seated: isSeated(event),
+    seatBlocks: event.venue.seatMap ? seatMapToBlocks(event.venue.seatMap, event.ticketTypes) : [],
   }
 }
 
@@ -96,6 +105,8 @@ export function readEventForm(body: FormBody): EventFormValues {
     venueAddress: field(body, 'venueAddress'),
     currency: field(body, 'currency').toUpperCase(),
     ticketTypes,
+    seated: field(body, 'seated') === 'on',
+    seatBlocks: readSeatBlocks(body),
   }
 }
 
@@ -153,7 +164,8 @@ export function validateEventForm(values: EventFormValues, options: ValidateOpti
     const priceCents = parsePriceCents(row.price)
     if (priceCents === null) errors[`ticketTypes.${i}.price`] = 'Enter a price like 25 or 25.50.'
     const quantity = /^\d{1,7}$/.test(row.quantity) ? Number(row.quantity) : null
-    if (quantity === null || quantity > MAX_TICKETS_FOR_SALE) {
+    // With a seat map, how many are for sale comes from the seats (set below).
+    if (!values.seated && (quantity === null || quantity > MAX_TICKETS_FOR_SALE)) {
       errors[`ticketTypes.${i}.quantity`] = 'Enter how many tickets are for sale, e.g. 100.'
     }
 
@@ -165,6 +177,21 @@ export function validateEventForm(values: EventFormValues, options: ValidateOpti
     ticketTypes.push({ id, name: row.name, priceCents: priceCents ?? 0, available: quantity ?? 0, capacity: quantity ?? 0 })
   })
 
+  const venue: Event['venue'] = { name: values.venueName, city: values.venueCity, address: values.venueAddress }
+  if (values.seated) {
+    const built = buildSeatMap(values.seatBlocks, ticketTypes)
+    if (!built.ok) Object.assign(errors, built.errors)
+    else {
+      venue.seatMap = built.seatMap
+      const counts = seatCounts(built.seatMap)
+      ticketTypes.forEach((t, i) => {
+        const seats = counts.get(t.id) ?? 0
+        if (seats === 0) errors[`ticketTypes.${i}.name`] = 'No seats have this ticket type. Give it seats below or remove it.'
+        t.available = t.capacity = seats
+      })
+    }
+  }
+
   if (Object.keys(errors).length > 0 || !startsAt) return { ok: false, errors }
   return {
     ok: true,
@@ -174,7 +201,7 @@ export function validateEventForm(values: EventFormValues, options: ValidateOpti
       description: values.description,
       startsAt,
       timeZone: values.timeZone,
-      venue: { name: values.venueName, city: values.venueCity, address: values.venueAddress },
+      venue,
       currency: values.currency,
       ticketTypes,
       organizerId: options.organizerId,
@@ -188,6 +215,7 @@ export function validateEventForm(values: EventFormValues, options: ValidateOpti
  * Run it inside EventRepository.updateEvent so no sale happens between reading and saving.
  */
 export function applyEventEdit(current: Event, edited: Event): EventFormResult {
+  if (isSeated(current) || isSeated(edited)) return applySeatedEdit(current, edited)
   const errors: FormErrors = {}
   const currentTypes = new Map(current.ticketTypes.map((t) => [t.id, t]))
 
@@ -212,3 +240,39 @@ export function applyEventEdit(current: Event, edited: Event): EventFormResult {
   if (Object.keys(errors).length > 0) return { ok: false, errors }
   return { ok: true, event: { ...edited, id: current.id, organizerId: current.organizerId, ticketTypes } }
 }
+
+/**
+ * applyEventEdit when the event had or gets a seat map. Sold seats stay sold and must stay on the map; each type's
+ * `capacity` is its seats and `available` its free seats. An event that sold tickets without seats can't get a map,
+ * and one with sold seats can't lose it.
+ */
+function applySeatedEdit(current: Event, edited: Event): EventFormResult {
+  const taken = current.takenSeatIds ?? []
+  const soldWithoutSeats = !isSeated(current) && current.ticketTypes.some((t) => ticketsSold(t) > 0)
+  if (soldWithoutSeats) {
+    return { ok: false, errors: { seated: 'Tickets were already sold without seats, so this event can’t get a seat map.' } }
+  }
+  if (!edited.venue.seatMap) {
+    if (taken.length > 0) {
+      return { ok: false, errors: { seated: `${taken.length} seats are already sold, so the event keeps its seat map.` } }
+    }
+    return { ok: true, event: { ...edited, id: current.id, organizerId: current.organizerId } }
+  }
+
+  const onNewMap = new Set(listSeats(edited.venue.seatMap).map(({ seat }) => seat.id))
+  const lost = taken.filter((id) => !onNewMap.has(id))
+  if (lost.length > 0) {
+    return {
+      ok: false,
+      errors: { seatBlocks: `Sold seats can’t be removed: ${describeSeats(current.venue.seatMap, lost)}.` },
+    }
+  }
+  const free = freeSeatCounts(edited.ticketTypes, edited.venue.seatMap, taken)
+  const all = freeSeatCounts(edited.ticketTypes, edited.venue.seatMap)
+  const ticketTypes = edited.ticketTypes.map((t) => ({ ...t, capacity: all[t.id]!, available: free[t.id]! }))
+  return {
+    ok: true,
+    event: { ...edited, id: current.id, organizerId: current.organizerId, ticketTypes, takenSeatIds: taken },
+  }
+}
+

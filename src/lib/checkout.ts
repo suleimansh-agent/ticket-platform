@@ -9,17 +9,27 @@ export const MAX_EMAIL_LENGTH = 254
 /** Ticket type id -> how many. */
 export type TicketSelection = Record<string, number>
 
+/** Exactly one of `tickets` (events without a seat map) and `seats` (seated events) is given. */
 export interface PlaceOrderRequest {
   eventId: string
   name: string
   email: string
-  tickets: TicketSelection
+  /** Quantities per ticket type, for events without a seat map. */
+  tickets?: TicketSelection
+  /** Seat ids, for events with a seat map. */
+  seats?: string[]
 }
 
 export type PlaceOrderResult =
   | { ok: true; orderId: string }
-  /** `ticketTypes`, when present, are the current counts, e.g. after someone else bought the last tickets. */
-  | { ok: false; error: string; ticketTypes?: TicketType[] }
+  | {
+      ok: false
+      error: string
+      /** The current counts, e.g. after someone else bought the last tickets. */
+      ticketTypes?: TicketType[]
+      /** For a seated event: every seat now taken, e.g. after someone else bought a picked seat. */
+      takenSeatIds?: string[]
+    }
 
 export interface BuyerErrors {
   name?: string

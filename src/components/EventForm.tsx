@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { CURRENCIES, MAX_TICKET_TYPES, type EventFormValues, type TicketTypeValues } from '../organizer/eventForm.ts'
 import type { FormErrors } from '../organizer/forms.ts'
 import { Field, FormAlert } from './FormField'
+import { SeatMapEditor } from './SeatMapEditor'
 
 interface EventFormProps {
   action: string
@@ -27,6 +28,8 @@ export function EventForm({ action, values, errors, timeZones, submitLabel, sold
   const addRow = () =>
     setRows((current) => [...current, { id: '', name: '', price: '', quantity: '', key: Math.max(-1, ...current.map((r) => r.key)) + 1, errorIndex: null }])
   const removeRow = (key: number) => setRows((current) => current.filter((r) => r.key !== key))
+  const [seated, setSeated] = useState(values.seated)
+  const renameRow = (key: number, name: string) => setRows((current) => current.map((r) => (r.key === key ? { ...r, name } : r)))
 
   return (
     <form method="post" action={action} className="form" noValidate>
@@ -76,7 +79,10 @@ export function EventForm({ action, values, errors, timeZones, submitLabel, sold
 
       <fieldset>
         <legend>Tickets</legend>
-        <p className="field__hint">For each ticket type: its name, its price, and how many are for sale in total.</p>
+        <p className="field__hint">
+          For each ticket type: its name, its price, and how many are for sale in total
+          {seated && ' (with a seat map, its seats set how many)'}.
+        </p>
         <Field label="Currency" name="currency" error={errors.currency}>
           {(p) => (
             <select {...p} defaultValue={values.currency} className="input--short">
@@ -99,12 +105,14 @@ export function EventForm({ action, values, errors, timeZones, submitLabel, sold
               <li key={row.key} className="ticket-editor__row">
                 <input type="hidden" name="ticketId" value={row.id} />
                 <Field label="Ticket name" name={`ticketName-${row.key}`} error={nameError}>
-                  {(p) => <input {...p} name="ticketName" defaultValue={row.name} maxLength={80} placeholder="e.g. Standard" />}
+                  {(p) => <input {...p} name="ticketName" defaultValue={row.name} maxLength={80} placeholder="e.g. Standard" onChange={(e) => renameRow(row.key, e.target.value)} />}
                 </Field>
                 <Field label="Price" name={`ticketPrice-${row.key}`} error={priceError}>
                   {(p) => <input {...p} name="ticketPrice" defaultValue={row.price} inputMode="decimal" placeholder="25.00" className="input--short" />}
                 </Field>
+                {/* With a seat map the seats set how many; the field stays (hidden) so the rows' fields line up. */}
                 <Field
+                  hidden={seated}
                   label="How many"
                   name={`ticketQuantity-${row.key}`}
                   error={quantityError}
@@ -131,6 +139,14 @@ export function EventForm({ action, values, errors, timeZones, submitLabel, sold
           Add ticket type
         </button>
       </fieldset>
+
+      <SeatMapEditor
+        seated={seated}
+        onSeatedChange={setSeated}
+        blocks={values.seatBlocks}
+        errors={errors}
+        ticketTypeNames={rows.map((r) => r.name.trim())}
+      />
 
       <div className="form__actions">
         <button type="submit" className="button">

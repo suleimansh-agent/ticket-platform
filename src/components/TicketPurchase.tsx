@@ -1,5 +1,5 @@
 import { type FormEvent, useId, useState } from 'react'
-import type { Event, TicketType } from '../data/types'
+import type { Event, OrderLine, TicketType } from '../data/types'
 import {
   type BuyerErrors,
   countTickets,
@@ -11,6 +11,9 @@ import {
   validateBuyer,
 } from '../lib/checkout'
 import { formatPrice } from '../lib/format'
+import { indexSeats, isSeated, MAX_SEATS_PER_ORDER, seatLabel, seatOrderLines } from '../lib/seats'
+import { OrderLines } from './OrderLines'
+import { SeatPicker } from './SeatPicker'
 
 export interface TicketPurchaseProps {
   event: Event
@@ -23,11 +26,15 @@ export interface TicketPurchaseProps {
 type Step = 'select' | 'pay'
 
 /**
- * Two steps: pick tickets and enter name and email, then a (fake) payment step that places the order.
+ * Two steps: pick tickets (quantities per type, or seats on the map for a seated event) and enter name and email,
+ * then a (fake) payment step that places the order.
  */
 export function TicketPurchase({ event, placeOrder, onOrderPlaced }: TicketPurchaseProps) {
   const [ticketTypes, setTicketTypes] = useState<TicketType[]>(event.ticketTypes)
   const [selection, setSelection] = useState<TicketSelection>({})
+  const seated = isSeated(event)
+  const [takenSeatIds, setTakenSeatIds] = useState<string[]>(event.takenSeatIds ?? [])
+  const [seatIds, setSeatIds] = useState<string[]>([])
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [step, setStep] = useState<Step>('select')
@@ -38,13 +45,35 @@ export function TicketPurchase({ event, placeOrder, onOrderPlaced }: TicketPurch
 
   if (ticketTypes.length === 0) return <p className="muted">Tickets are not on sale yet.</p>
 
-  const ticketCount = countTickets(selection)
-  const total = formatPrice(totalCents(ticketTypes, selection), event.currency)
+  const lines: OrderLine[] = seated
+    ? seatOrderLines({ venue: event.venue, ticketTypes }, seatIds)
+    : ticketTypes
+        .filter((t) => (selection[t.id] ?? 0) > 0)
+        .map((t) => ({ ticketTypeId: t.id, name: t.name, unitPriceCents: t.priceCents, quantity: selection[t.id]! }))
+  const ticketCount = seated ? seatIds.length : countTickets(selection)
+  const totalAmount = seated
+    ? lines.reduce((sum, l) => sum + l.unitPriceCents * l.quantity, 0)
+    : totalCents(ticketTypes, selection)
+  const total = formatPrice(totalAmount, event.currency)
   const allSoldOut = ticketTypes.every((t) => maxSelectable(t) === 0)
+  const seatsById = indexSeats(event.venue.seatMap)
+  const noun = seated ? 'seat' : 'ticket'
 
   function setQuantity(ticketTypeId: string, quantity: number) {
     setSelection((current) => ({ ...current, [ticketTypeId]: quantity }))
     setFormError(null)
+  }
+
+  function toggleSeat(seatId: string) {
+    if (seatIds.includes(seatId)) {
+      setSeatIds(seatIds.filter((id) => id !== seatId))
+      setFormError(null)
+    } else if (seatIds.length >= MAX_SEATS_PER_ORDER) {
+      setFormError(`You can pick at most ${MAX_SEATS_PER_ORDER} seats in one order.`)
+    } else {
+      setSeatIds([...seatIds, seatId])
+      setFormError(null)
+    }
   }
 
   function goToPayment(e: FormEvent) {
@@ -52,7 +81,7 @@ export function TicketPurchase({ event, placeOrder, onOrderPlaced }: TicketPurch
     const errors = validateBuyer({ name, email })
     setBuyerErrors(errors)
     if (ticketCount === 0) {
-      setFormError('Choose at least one ticket.')
+      setFormError(seated ? 'Choose at least one seat.' : 'Choose at least one ticket.')
       return
     }
     if (errors.name || errors.email) return
@@ -64,7 +93,8 @@ export function TicketPurchase({ event, placeOrder, onOrderPlaced }: TicketPurch
     setPaying(true)
     setFormError(null)
     try {
-      const result = await placeOrder({ eventId: event.id, name, email, tickets: onlyPicked(selection) })
+      const picked = seated ? { seats: seatIds } : { tickets: onlyPicked(selection) }
+      const result = await placeOrder({ eventId: event.id, name, email, ...picked })
       if (result.ok) {
         await onOrderPlaced(result.orderId)
         return
@@ -74,6 +104,13 @@ export function TicketPurchase({ event, placeOrder, onOrderPlaced }: TicketPurch
         const updated = result.ticketTypes
         setTicketTypes(updated)
         setSelection((current) => clampSelection(current, updated))
+        setStep('select')
+      }
+      if (result.takenSeatIds) {
+        // Someone else bought some of the picked seats meanwhile: show them as taken and drop them from the pick.
+        const taken = new Set(result.takenSeatIds)
+        setTakenSeatIds(result.takenSeatIds)
+        setSeatIds((current) => current.filter((id) => !taken.has(id)))
         setStep('select')
       }
       setFormError(result.error)
@@ -90,24 +127,10 @@ export function TicketPurchase({ event, placeOrder, onOrderPlaced }: TicketPurch
   )
 
   if (step === 'pay') {
-    const picked = ticketTypes.filter((t) => (selection[t.id] ?? 0) > 0)
     return (
       <section className="checkout" aria-labelledby={`${ids}-pay`}>
         <h3 id={`${ids}-pay`}>Payment</h3>
-        <ul className="order-lines">
-          {picked.map((t) => (
-            <li key={t.id}>
-              <span>
-                {selection[t.id]} × {t.name}
-              </span>
-              <span>{formatPrice(t.priceCents * selection[t.id]!, event.currency)}</span>
-            </li>
-          ))}
-          <li className="order-lines__total">
-            <span>Total</span>
-            <span>{total}</span>
-          </li>
-        </ul>
+        <OrderLines lines={lines} currency={event.currency} totalLabel="Total" totalCents={totalAmount} />
         <p>
           Tickets for {name.trim()} ({email.trim()})
         </p>
@@ -127,46 +150,64 @@ export function TicketPurchase({ event, placeOrder, onOrderPlaced }: TicketPurch
 
   return (
     <form className="checkout" onSubmit={goToPayment} noValidate>
-      <ul className="ticket-list">
-        {ticketTypes.map((t) => {
-          const max = maxSelectable(t)
-          const selectId = `${ids}-qty-${t.id}`
-          return (
-            <li key={t.id} className="ticket-row">
-              <span>
-                <label htmlFor={selectId}>{t.name}</label>
-                {max > 0 && <span className="ticket-row__left muted">{t.available} left</span>}
-              </span>
-              <span className="ticket-row__price">{formatPrice(t.priceCents, event.currency)}</span>
-              {max === 0 ? (
-                <span className="sold-out">Sold out</span>
-              ) : (
-                <select
-                  id={selectId}
-                  value={selection[t.id] ?? 0}
-                  onChange={(e) => setQuantity(t.id, Number(e.target.value))}
-                >
-                  {Array.from({ length: max + 1 }, (_, n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </li>
-          )
-        })}
-      </ul>
+      {seated ? (
+        <>
+          <SeatPicker
+            seatMap={event.venue.seatMap!}
+            ticketTypes={ticketTypes}
+            currency={event.currency}
+            takenSeatIds={takenSeatIds}
+            selectedSeatIds={seatIds}
+            onToggle={toggleSeat}
+          />
+          {seatIds.length > 0 && (
+            <p className="seat-selection">
+              Your seats: {seatIds.map((id) => seatLabel(seatsById.get(id)!)).join('; ')}
+            </p>
+          )}
+        </>
+      ) : (
+        <ul className="ticket-list">
+          {ticketTypes.map((t) => {
+            const max = maxSelectable(t)
+            const selectId = `${ids}-qty-${t.id}`
+            return (
+              <li key={t.id} className="ticket-row">
+                <span>
+                  <label htmlFor={selectId}>{t.name}</label>
+                  {max > 0 && <span className="ticket-row__left muted">{t.available} left</span>}
+                </span>
+                <span className="ticket-row__price">{formatPrice(t.priceCents, event.currency)}</span>
+                {max === 0 ? (
+                  <span className="sold-out">Sold out</span>
+                ) : (
+                  <select
+                    id={selectId}
+                    value={selection[t.id] ?? 0}
+                    onChange={(e) => setQuantity(t.id, Number(e.target.value))}
+                  >
+                    {Array.from({ length: max + 1 }, (_, n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
 
       {allSoldOut ? (
         <>
-          <p className="sold-out-note">All tickets for this event are sold out.</p>
+          <p className="sold-out-note">All {seated ? 'seats' : 'tickets'} for this event are sold out.</p>
           {errorMessage}
         </>
       ) : (
         <>
           <p className="checkout__total" aria-live="polite">
-            Total{ticketCount > 0 && ` (${ticketCount} ${ticketCount === 1 ? 'ticket' : 'tickets'})`}:{' '}
+            Total{ticketCount > 0 && ` (${ticketCount} ${ticketCount === 1 ? noun : `${noun}s`})`}:{' '}
             <strong>{total}</strong>
           </p>
 

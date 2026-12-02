@@ -5,16 +5,18 @@ interface FieldProps {
   name: string
   error?: string
   hint?: string
+  /** Keeps the field in the form (so it is still sent) without showing it. */
+  hidden?: boolean
   /** Renders the control; receives the props that link it to its label, hint and error. */
   children: (control: { id: string; name: string; 'aria-invalid'?: true; 'aria-describedby'?: string }) => ReactNode
 }
 
 /** A labelled form control with an optional hint and error message. */
-export function Field({ label, name, error, hint, children }: FieldProps) {
+export function Field({ label, name, error, hint, hidden, children }: FieldProps) {
   const id = `field-${name}`
   const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined
   return (
-    <div className={error ? 'field field--error' : 'field'}>
+    <div className={error ? 'field field--error' : 'field'} hidden={hidden}>
       <label htmlFor={id}>{label}</label>
       {hint && (
         <p id={`${id}-hint`} className="field__hint">

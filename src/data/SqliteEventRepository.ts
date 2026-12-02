@@ -1,6 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { transaction } from './database.ts'
-import type { EventRepository, ReserveTicketsResult, TicketQuantity } from './EventRepository.ts'
+import { isSeated } from '../lib/seats.ts'
+import type { EventRepository, ReserveSeatsResult, ReserveTicketsResult, TicketQuantity } from './EventRepository.ts'
+import { releaseSeatsIn, reserveSeatsIn } from './seatReservations.ts'
 import type { Event } from './types.ts'
 
 /** Stores each event as JSON, with the columns needed for sorting and filtering alongside. */
@@ -43,6 +45,7 @@ export class SqliteEventRepository implements EventRepository {
     return transaction(this.db, (): ReserveTicketsResult => {
       const event = this.read(eventId)
       if (!event) return { ok: false, reason: 'event-not-found' }
+      if (isSeated(event)) return { ok: false, reason: 'seated-event', event }
       const wanted = sumByType(tickets)
       for (const [ticketTypeId, quantity] of wanted) {
         const ticketType = event.ticketTypes.find((t) => t.id === ticketTypeId)
@@ -61,6 +64,26 @@ export class SqliteEventRepository implements EventRepository {
       if (!event) return
       const released = sumByType(tickets)
       for (const ticketType of event.ticketTypes) ticketType.available += released.get(ticketType.id) ?? 0
+      this.write(event)
+    })
+  }
+
+  // One transaction for the check and the update; the seat bookkeeping is shared with the in-memory store.
+  async reserveSeats(eventId: string, seatIds: readonly string[]): Promise<ReserveSeatsResult> {
+    return transaction(this.db, (): ReserveSeatsResult => {
+      const event = this.read(eventId)
+      if (!event) return { ok: false, reason: 'event-not-found' }
+      const result = reserveSeatsIn(event, seatIds)
+      if (result.ok) this.write(event)
+      return result
+    })
+  }
+
+  async releaseSeats(eventId: string, seatIds: readonly string[]): Promise<void> {
+    transaction(this.db, () => {
+      const event = this.read(eventId)
+      if (!event) return
+      releaseSeatsIn(event, seatIds)
       this.write(event)
     })
   }

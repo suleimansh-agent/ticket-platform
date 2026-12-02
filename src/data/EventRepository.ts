@@ -13,6 +13,15 @@ export type ReserveTicketsResult =
   | { ok: false; reason: 'event-not-found' }
   /** Nothing was taken; `event` is the current state, e.g. to show what is left. */
   | { ok: false; reason: 'unknown-ticket-type' | 'not-enough-tickets'; event: Event }
+  /** The event has a seat map: its tickets are sold seat by seat with `reserveSeats`. */
+  | { ok: false; reason: 'seated-event'; event: Event }
+
+export type ReserveSeatsResult =
+  /** The seats were taken; `event` is the event after the change. */
+  | { ok: true; event: Event }
+  | { ok: false; reason: 'event-not-found' }
+  /** Nothing was taken. `event` is the current state; `seatIds` are the requested seats that caused the refusal. */
+  | { ok: false; reason: 'not-seated' | 'unknown-seat' | 'seats-taken'; event: Event; seatIds: string[] }
 
 /**
  * Storage-agnostic access to events. Pages only talk to this interface,
@@ -40,4 +49,12 @@ export interface EventRepository {
   reserveTickets(eventId: string, tickets: readonly TicketQuantity[]): Promise<ReserveTicketsResult>
   /** Puts tickets taken by `reserveTickets` back, e.g. when the order could not be saved. */
   releaseTickets(eventId: string, tickets: readonly TicketQuantity[]): Promise<void>
+  /**
+   * Sells these seats of a seated event, all or nothing: if any seat is unknown or already taken, nothing changes.
+   * Adds them to `takenSeatIds` and lowers their ticket types' `available` counts. Must be atomic (in a real database,
+   * one transaction with a unique constraint on (event, seat)), so two buyers can never get the same seat.
+   */
+  reserveSeats(eventId: string, seatIds: readonly string[]): Promise<ReserveSeatsResult>
+  /** Puts seats taken by `reserveSeats` back, e.g. when the order could not be saved. */
+  releaseSeats(eventId: string, seatIds: readonly string[]): Promise<void>
 }
