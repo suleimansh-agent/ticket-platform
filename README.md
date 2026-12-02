@@ -1,4 +1,4 @@
-# Ticketa
+# Tixly
 
 A ticketing platform: people buy tickets for events, organizers add their events.
 
@@ -79,3 +79,7 @@ the venue's IANA time zone, and are always shown in the venue's local time, so s
 `.github/workflows/ci.yml` runs on every push to `main` and on pull requests: install, type-check, test, build,
 then starts the production server and checks the home page, an event page and a 404. There is no deployment yet:
 `pnpm build && pnpm start` runs on any host with Node 24+.
+
+## License
+
+[MIT](LICENSE)

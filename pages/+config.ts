@@ -5,7 +5,7 @@ import type { Config } from 'vike/types'
 // client-side navigation after the first load.
 export default {
   extends: [vikeReact],
-  title: 'Ticketa',
+  title: 'Tixly',
   description: 'Find events and buy tickets.',
   lang: 'en',
 } satisfies Config

@@ -7,7 +7,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       <header className="site-header">
         <div className="container site-header__inner">
           <a href="/" className="brand">
-            Ticketa
+            Tixly
           </a>
           <nav aria-label="Main">
             <a href="/">Events</a>
@@ -16,7 +16,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       </header>
       <main className="container">{children}</main>
       <footer className="site-footer">
-        <div className="container">Ticketa: tickets for concerts, conferences and more.</div>
+        <div className="container">Tixly: tickets for concerts, conferences and more.</div>
       </footer>
     </>
   )
