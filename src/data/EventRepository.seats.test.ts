@@ -1,21 +1,38 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { seatedEvent } from '../test/seatedEvent'
+import { openDatabase } from './database'
+import type { EventRepository } from './EventRepository'
 import { InMemoryEventRepository } from './InMemoryEventRepository'
 import { sampleEvents } from './sampleEvents'
+import { SqliteEventRepository } from './SqliteEventRepository'
+import type { Event } from './types'
 
-function setup() {
-  const repo = new InMemoryEventRepository([seatedEvent(), sampleEvents[0]!])
-  const state = async () => {
-    const event = (await repo.getEvent('recital'))!
-    return {
-      taken: event.takenSeatIds,
-      available: Object.fromEntries(event.ticketTypes.map((t) => [t.id, t.available])),
+const stores: [string, (events: Event[]) => EventRepository][] = [
+  ['InMemoryEventRepository', (events) => new InMemoryEventRepository(events)],
+  [
+    'SqliteEventRepository',
+    (events) => {
+      const repo = new SqliteEventRepository(openDatabase(':memory:'))
+      repo.seedIfEmpty(events)
+      return repo
+    },
+  ],
+]
+
+describe.each(stores)('%s seats', (_, makeStore) => {
+  function setup() {
+    const repo = makeStore([seatedEvent(), sampleEvents[0]!])
+    const state = async () => {
+      const event = (await repo.getEvent('recital'))!
+      return {
+        taken: event.takenSeatIds,
+        available: Object.fromEntries(event.ticketTypes.map((t) => [t.id, t.available])),
+      }
     }
+    return { repo, state }
   }
-  return { repo, state }
-}
 
-describe('InMemoryEventRepository seats', () => {
   it('takes free seats and lowers their types’ counts', async () => {
     const { repo, state } = setup()
     const result = await repo.reserveSeats('recital', ['stalls-A-1', 'stalls-B-3'])

@@ -154,6 +154,13 @@ organizer, so nobody can edit them.
   with sales can't be removed (set its total to what was sold to stop selling it). The dashboard shows tickets
   sold per event.
 
+- **Seat maps**: ticking "This venue has numbered seats" turns on the seat map part of the form. The map is
+  described as blocks of rows: a section ("Stalls"), rows (`A-C`, `1-5` or `A, B, D`), seats per row (numbered from
+  1) and a ticket type by name ("VIP"). Each ticket type's total for sale is then its number of seats, and every
+  ticket type needs at least one seat (`src/organizer/seatMapForm.ts`, at most 3000 seats). Seat ids are
+  `<section>-<row>-<number>`, so saving the form again keeps them. Once seats are sold they can't be removed from the
+  map and the event keeps its map; an event that already sold tickets without seats can't get one.
+
 Not built yet: password reset, email verification, rate limiting of sign-in attempts, deleting events, drafts.
 
 ## Modules the server loads

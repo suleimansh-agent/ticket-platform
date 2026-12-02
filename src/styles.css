@@ -160,3 +160,13 @@ section.checkout { padding: 1.25rem; background: var(--surface); border: 1px sol
 }
 .form fieldset > .button { justify-self: start; }
 .organizer-events__sales { font-weight: 600; font-size: 0.9375rem; }
+
+/* Seat map part of the organizer's event form */
+[hidden] { display: none !important; }
+.form .checkbox { display: flex; align-items: center; gap: 0.5rem; }
+.form .field .checkbox input { width: auto; margin: 0; }
+.ticket-editor__row.seat-editor__row { grid-template-columns: 1fr 6rem 8.5rem 1fr auto; }
+.seat-editor__row .input--short { max-width: none; }
+@media (max-width: 560px) {
+  .ticket-editor__row.seat-editor__row { grid-template-columns: 1fr; }
+}
