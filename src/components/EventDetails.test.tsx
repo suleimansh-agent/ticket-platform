@@ -21,4 +21,13 @@ describe('EventDetails', () => {
     render(<EventDetails event={{ ...sampleEvents[0]!, ticketTypes: [] }} {...handlers} />)
     expect(screen.getByText('Tickets are not on sale yet.')).toBeInTheDocument()
   })
+
+  it('shows a seat map instead of quantities for an event with seats', () => {
+    const event = sampleEvents.find((e) => e.venue.seatMap)!
+    render(<EventDetails event={event} {...handlers} />)
+    expect(screen.getByRole('group', { name: 'Seat map' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Stalls, row A, seat 1, VIP, €80\.00, free$/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /^Stalls, row A, seat 5,.*taken$/ })).toBeDisabled()
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+  })
 })

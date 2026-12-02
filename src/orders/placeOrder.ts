@@ -1,8 +1,10 @@
-// Server only: turns a checkout request into a stored order and takes the tickets.
+// Server only: turns a checkout request into a stored order and takes the tickets or seats.
 import type { EventRepository, TicketQuantity } from '../data/EventRepository'
 import type { OrderRepository } from '../data/OrderRepository'
-import type { Order } from '../data/types'
+import { venueInfo } from '../data/summary'
+import type { Event, Order, OrderLine } from '../data/types'
 import { MAX_TICKETS_PER_TYPE, type PlaceOrderResult, validateBuyer } from '../lib/checkout'
+import { indexSeats, MAX_SEATS_PER_ORDER, seatLabel, seatOrderLines } from '../lib/seats'
 import { generateOrderId } from './orderId'
 
 export interface PlaceOrderDeps {
@@ -21,13 +23,51 @@ export async function placeOrder(input: unknown, deps: PlaceOrderDeps): Promise<
 
   const parsed = parseRequest(input)
   if (!parsed.ok) return parsed
-  const { eventId, name, email, tickets } = parsed
+  const { eventId, name, email } = parsed
 
+  const reserved = parsed.seats
+    ? await takeSeats(events, eventId, parsed.seats)
+    : await takeTickets(events, eventId, parsed.tickets)
+  if (!reserved.ok) return reserved
+  const { event, lines, giveBack } = reserved
+
+  const order: Order = {
+    id: newOrderId(),
+    event: {
+      id: event.id,
+      name: event.name,
+      startsAt: event.startsAt,
+      timeZone: event.timeZone,
+      venue: venueInfo(event.venue),
+      currency: event.currency,
+    },
+    buyer: { name, email },
+    lines,
+    totalCents: lines.reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0),
+    createdAt: now().toISOString(),
+  }
+
+  try {
+    await orders.createOrder(order)
+  } catch (err) {
+    await giveBack()
+    throw err
+  }
+  return { ok: true, orderId: order.id }
+}
+
+type Reserved =
+  | { ok: true; event: Event; lines: OrderLine[]; giveBack: () => Promise<void> }
+  | Extract<PlaceOrderResult, { ok: false }>
+
+async function takeTickets(events: EventRepository, eventId: string, tickets: TicketQuantity[]): Promise<Reserved> {
   const reservation = await events.reserveTickets(eventId, tickets)
   if (!reservation.ok) {
     switch (reservation.reason) {
       case 'event-not-found':
-        return { ok: false, error: 'This event does not exist.' }
+        return { ok: false, error: EVENT_NOT_FOUND }
+      case 'seated-event':
+        return { ok: false, error: 'This event has numbered seats: pick yours on the seat map.' }
       case 'unknown-ticket-type':
         return {
           ok: false,
@@ -48,45 +88,73 @@ export async function placeOrder(input: unknown, deps: PlaceOrderDeps): Promise<
     const ticketType = event.ticketTypes.find((t) => t.id === ticketTypeId)!
     return { ticketTypeId, name: ticketType.name, unitPriceCents: ticketType.priceCents, quantity }
   })
-  const order: Order = {
-    id: newOrderId(),
-    event: {
-      id: event.id,
-      name: event.name,
-      startsAt: event.startsAt,
-      timeZone: event.timeZone,
-      venue: event.venue,
-      currency: event.currency,
-    },
-    buyer: { name, email },
-    lines,
-    totalCents: lines.reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0),
-    createdAt: now().toISOString(),
-  }
-
-  try {
-    await orders.createOrder(order)
-  } catch (err) {
-    await events.releaseTickets(eventId, tickets)
-    throw err
-  }
-  return { ok: true, orderId: order.id }
+  return { ok: true, event, lines, giveBack: () => events.releaseTickets(eventId, tickets) }
 }
 
+async function takeSeats(events: EventRepository, eventId: string, seatIds: string[]): Promise<Reserved> {
+  const reservation = await events.reserveSeats(eventId, seatIds)
+  if (!reservation.ok) {
+    if (reservation.reason === 'event-not-found') return { ok: false, error: EVENT_NOT_FOUND }
+    const { event } = reservation
+    const current = { ticketTypes: event.ticketTypes, takenSeatIds: event.takenSeatIds ?? [] }
+    switch (reservation.reason) {
+      case 'not-seated':
+        return { ok: false, error: 'This event has no seat map: choose how many tickets you want instead.' }
+      case 'unknown-seat':
+        return { ok: false, error: 'One of the seats does not exist. Please check your selection.', ...current }
+      case 'seats-taken': {
+        const seats = indexSeats(event.venue.seatMap)
+        const labels = reservation.seatIds.map((id) => seatLabel(seats.get(id)!))
+        const one = labels.length === 1
+        return {
+          ok: false,
+          error:
+            `Sorry, someone else just bought ${one ? 'this seat' : 'these seats'}: ${labels.join('; ')}. ` +
+            `Please pick ${one ? 'another one' : 'others'}.`,
+          ...current,
+        }
+      }
+    }
+  }
+
+  const { event } = reservation
+  const lines = seatOrderLines(event, seatIds)
+  return { ok: true, event, lines, giveBack: () => events.releaseSeats(eventId, seatIds) }
+}
+
+const EVENT_NOT_FOUND = 'This event does not exist.'
+
 type ParsedRequest =
-  | { ok: true; eventId: string; name: string; email: string; tickets: TicketQuantity[] }
+  | ({ ok: true; eventId: string; name: string; email: string } & (
+      | { tickets: TicketQuantity[]; seats?: undefined }
+      | { seats: string[]; tickets?: undefined }
+    ))
   | { ok: false; error: string }
 
 function parseRequest(input: unknown): ParsedRequest {
   const invalid = { ok: false, error: 'The order request is invalid.' } as const
   if (!isRecord(input)) return invalid
-  const { eventId, name, email, tickets } = input
+  const { eventId, name, email, tickets, seats } = input
   if (typeof eventId !== 'string' || typeof name !== 'string' || typeof email !== 'string') return invalid
-  if (!isRecord(tickets)) return invalid
+  // Exactly one of the two: quantities for events without a seat map, seats for seated events.
+  if ((tickets === undefined) === (seats === undefined)) return invalid
+  if (tickets !== undefined && !isRecord(tickets)) return invalid
+  if (seats !== undefined && !isSeatList(seats)) return invalid
 
   const buyerErrors = validateBuyer({ name, email })
   const buyerError = buyerErrors.name ?? buyerErrors.email
   if (buyerError) return { ok: false, error: buyerError }
+  const buyer = { eventId, name: name.trim(), email: email.trim() }
+
+  if (isSeatList(seats)) {
+    if (new Set(seats).size !== seats.length) return invalid
+    if (seats.length === 0) return { ok: false, error: 'Choose at least one seat.' }
+    if (seats.length > MAX_SEATS_PER_ORDER) {
+      return { ok: false, error: `You can buy at most ${MAX_SEATS_PER_ORDER} seats in one order.` }
+    }
+    return { ok: true, ...buyer, seats }
+  }
+  if (!isRecord(tickets)) return invalid
 
   const quantities: TicketQuantity[] = []
   for (const [ticketTypeId, quantity] of Object.entries(tickets)) {
@@ -98,7 +166,11 @@ function parseRequest(input: unknown): ParsedRequest {
   }
   if (quantities.length === 0) return { ok: false, error: 'Choose at least one ticket.' }
 
-  return { ok: true, eventId, name: name.trim(), email: email.trim(), tickets: quantities }
+  return { ok: true, ...buyer, tickets: quantities }
+}
+
+function isSeatList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((id) => typeof id === 'string' && id.length > 0 && id.length <= 100)
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

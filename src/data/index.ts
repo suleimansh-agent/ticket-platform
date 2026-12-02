@@ -9,11 +9,26 @@ import { sampleEvents } from './sampleEvents.ts'
 import { SqliteEventRepository } from './SqliteEventRepository.ts'
 import { SqliteOrderRepository } from './SqliteOrderRepository.ts'
 
-export type { EventRepository, ReserveTicketsResult, TicketQuantity } from './EventRepository.ts'
+export type { EventRepository, ReserveSeatsResult, ReserveTicketsResult, TicketQuantity } from './EventRepository.ts'
 export type { OrderRepository } from './OrderRepository.ts'
 export type { OrganizerRepository } from './OrganizerRepository.ts'
-export type { Buyer, Event, EventSummary, Order, OrderLine, Organizer, TicketType, Venue } from './types.ts'
-export { toEventSummary } from './summary.ts'
+export type {
+  Buyer,
+  Event,
+  EventSummary,
+  Order,
+  OrderLine,
+  OrderSeat,
+  Organizer,
+  Seat,
+  SeatMap,
+  SeatRow,
+  SeatSection,
+  TicketType,
+  Venue,
+  VenueInfo,
+} from './types.ts'
+export { toEventSummary, venueInfo } from './summary.ts'
 
 /** Where the SQLite file lives; set DATABASE_PATH to move it. */
 export const databasePath = process.env.DATABASE_PATH || 'data/tixly.db'

@@ -1,4 +1,42 @@
-import type { Event } from './types.ts'
+import { freeSeatCounts } from '../lib/seats.ts'
+import type { Event, SeatMap, SeatRow, TicketType } from './types.ts'
+
+/** Rows of `count` seats numbered 1..count, all of one ticket type, e.g. rows('stalls', ['A', 'B'], 10, 'vip'). */
+function rows(sectionId: string, labels: string[], count: number, ticketTypeId: string): SeatRow[] {
+  return labels.map((label) => ({
+    label,
+    seats: Array.from({ length: count }, (_, i) => ({
+      id: `${sectionId}-${label}-${i + 1}`,
+      number: String(i + 1),
+      ticketTypeId,
+    })),
+  }))
+}
+
+const lindenhofSeatMap: SeatMap = {
+  sections: [
+    {
+      id: 'stalls',
+      name: 'Stalls',
+      rows: [...rows('stalls', ['A', 'B'], 10, 'vip'), ...rows('stalls', ['C', 'D', 'E', 'F'], 12, 'standard')],
+    },
+    { id: 'balcony', name: 'Balcony', rows: rows('balcony', ['A', 'B', 'C'], 14, 'balcony') },
+  ],
+}
+
+/** A few seats already sold, so the map shows taken seats from the start. */
+const chamberConcertTaken = ['stalls-A-5', 'stalls-A-6', 'stalls-C-1', 'stalls-C-2', 'stalls-D-7', 'balcony-B-8']
+
+/** Sets each type's `available` to its free seats and `capacity` to all its seats, so they always match the map. */
+function withSeatCounts(
+  ticketTypes: Omit<TicketType, 'available' | 'capacity'>[],
+  seatMap: SeatMap,
+  taken: string[],
+): TicketType[] {
+  const free = freeSeatCounts(ticketTypes, seatMap, taken)
+  const all = freeSeatCounts(ticketTypes, seatMap)
+  return ticketTypes.map((t) => ({ ...t, available: free[t.id]!, capacity: all[t.id]! }))
+}
 
 export const sampleEvents: Event[] = [
   {
@@ -54,5 +92,30 @@ export const sampleEvents: Event[] = [
     venue: { name: 'Battery Park', city: 'New York', address: 'Battery Park, New York, NY 10004' },
     currency: 'USD',
     ticketTypes: [{ id: 'runner', name: 'Runner entry', priceCents: 8500, available: 1500 }],
+  },
+  {
+    id: 'winter-chamber-concert',
+    name: 'Winter Chamber Concert',
+    description:
+      'Schubert and Brahms by candlelight, played by a string quartet with piano. Every seat is numbered: pick yours on the seat map.',
+    startsAt: '2027-01-23T19:30:00+01:00',
+    timeZone: 'Europe/Vienna',
+    venue: {
+      name: 'Lindenhof Theatre',
+      city: 'Vienna',
+      address: 'Lindengasse 21, 1070 Vienna',
+      seatMap: lindenhofSeatMap,
+    },
+    currency: 'EUR',
+    ticketTypes: withSeatCounts(
+      [
+        { id: 'vip', name: 'VIP', priceCents: 8000 },
+        { id: 'standard', name: 'Standard', priceCents: 4500 },
+        { id: 'balcony', name: 'Balcony', priceCents: 3000 },
+      ],
+      lindenhofSeatMap,
+      chamberConcertTaken,
+    ),
+    takenSeatIds: chamberConcertTaken,
   },
 ]

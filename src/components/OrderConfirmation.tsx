@@ -1,5 +1,6 @@
 import type { Order } from '../data/types'
-import { formatEventDate, formatPrice } from '../lib/format'
+import { formatEventDate } from '../lib/format'
+import { OrderLines } from './OrderLines'
 
 export function OrderConfirmation({ order }: { order: Order }) {
   const { event } = order
@@ -19,20 +20,7 @@ export function OrderConfirmation({ order }: { order: Order }) {
           <time dateTime={event.startsAt}>{formatEventDate(event.startsAt, event.timeZone)}</time> ·{' '}
           {event.venue.name}, {event.venue.city}
         </p>
-        <ul className="order-lines">
-          {order.lines.map((line) => (
-            <li key={line.ticketTypeId}>
-              <span>
-                {line.quantity} × {line.name}
-              </span>
-              <span>{formatPrice(line.unitPriceCents * line.quantity, event.currency)}</span>
-            </li>
-          ))}
-          <li className="order-lines__total">
-            <span>Total paid</span>
-            <span>{formatPrice(order.totalCents, event.currency)}</span>
-          </li>
-        </ul>
+        <OrderLines lines={order.lines} currency={event.currency} totalLabel="Total paid" totalCents={order.totalCents} />
         <p className="muted">
           Tickets for {order.buyer.name} ({order.buyer.email})
         </p>
