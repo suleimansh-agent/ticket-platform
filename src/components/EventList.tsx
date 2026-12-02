@@ -25,7 +25,11 @@ export function EventCard({ event }: { event: EventSummary }) {
         {event.venue.name}, {event.venue.city}
       </p>
       <p className="event-card__price">
-        {event.priceFromCents === null ? 'Tickets soon' : `From ${formatPrice(event.priceFromCents, event.currency)}`}
+        {event.soldOut
+          ? 'Sold out'
+          : event.priceFromCents === null
+            ? 'Tickets soon'
+            : `From ${formatPrice(event.priceFromCents, event.currency)}`}
       </p>
     </a>
   )

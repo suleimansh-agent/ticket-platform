@@ -29,8 +29,10 @@ export interface Event {
 
 /** The fields the home page needs; keeps list payloads small. */
 export type EventSummary = Pick<Event, 'id' | 'name' | 'startsAt' | 'timeZone' | 'venue' | 'currency'> & {
-  /** Lowest ticket price in minor units, or null when no tickets are defined. */
+  /** Lowest price in minor units among ticket types still on sale, or null when none is. */
   priceFromCents: number | null
+  /** True when the event has ticket types but every one of them is sold out. */
+  soldOut: boolean
 }
 
 export interface Buyer {

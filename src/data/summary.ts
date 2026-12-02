@@ -1,11 +1,27 @@
 import type { Event, EventSummary } from './types'
 
+/** Cheapest price among ticket types that still have tickets, or null when none has. */
 export function lowestPriceCents(event: Pick<Event, 'ticketTypes'>): number | null {
-  if (event.ticketTypes.length === 0) return null
-  return Math.min(...event.ticketTypes.map((t) => t.priceCents))
+  const onSale = event.ticketTypes.filter((t) => t.available > 0)
+  if (onSale.length === 0) return null
+  return Math.min(...onSale.map((t) => t.priceCents))
+}
+
+/** True when the event has ticket types but none has tickets left. */
+export function isSoldOut(event: Pick<Event, 'ticketTypes'>): boolean {
+  return event.ticketTypes.length > 0 && event.ticketTypes.every((t) => t.available <= 0)
 }
 
 export function toEventSummary(event: Event): EventSummary {
   const { id, name, startsAt, timeZone, venue, currency } = event
-  return { id, name, startsAt, timeZone, venue, currency, priceFromCents: lowestPriceCents(event) }
+  return {
+    id,
+    name,
+    startsAt,
+    timeZone,
+    venue,
+    currency,
+    priceFromCents: lowestPriceCents(event),
+    soldOut: isSoldOut(event),
+  }
 }

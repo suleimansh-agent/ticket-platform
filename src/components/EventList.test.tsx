@@ -17,6 +17,34 @@ describe('EventList', () => {
     expect(within(summit).getByText(/Mar 18, 2027/)).toBeInTheDocument()
   })
 
+  it('starts the price at the cheapest ticket type that is still on sale', () => {
+    const [jazz] = sampleEvents
+    const event = {
+      ...jazz!,
+      ticketTypes: [
+        { id: 'early', name: 'Early', priceCents: 1500, available: 0 },
+        { id: 'standard', name: 'Standard', priceCents: 2500, available: 10 },
+      ],
+    }
+    render(<EventList events={[toEventSummary(event)]} />)
+    expect(screen.getByText('From €25.00')).toBeInTheDocument()
+  })
+
+  it('shows "Sold out" when no ticket type has tickets left', () => {
+    const [jazz] = sampleEvents
+    const event = { ...jazz!, ticketTypes: jazz!.ticketTypes.map((t) => ({ ...t, available: 0 })) }
+    render(<EventList events={[toEventSummary(event)]} />)
+    const card = screen.getByRole('link', { name: /Midnight Jazz Session/ })
+    expect(within(card).getByText('Sold out')).toBeInTheDocument()
+    expect(within(card).queryByText(/From/)).not.toBeInTheDocument()
+  })
+
+  it('shows "Tickets soon" when no ticket types are defined yet', () => {
+    const [jazz] = sampleEvents
+    render(<EventList events={[toEventSummary({ ...jazz!, ticketTypes: [] })]} />)
+    expect(screen.getByText('Tickets soon')).toBeInTheDocument()
+  })
+
   it('shows a message when there are no events', () => {
     render(<EventList events={[]} />)
     expect(screen.getByText('No upcoming events yet.')).toBeInTheDocument()
