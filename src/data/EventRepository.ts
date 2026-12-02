@@ -1,4 +1,4 @@
-import type { Event } from './types'
+import type { Event } from './types.ts'
 
 /** How many tickets of one type to take or give back. */
 export interface TicketQuantity {
@@ -22,8 +22,16 @@ export interface EventRepository {
   /** All events, soonest first. */
   listEvents(): Promise<Event[]>
   getEvent(id: string): Promise<Event | undefined>
+  /** The events one organizer owns, soonest first. */
+  listEventsByOrganizer(organizerId: string): Promise<Event[]>
   /** Insert or replace an event by id. */
   saveEvent(event: Event): Promise<void>
+  /**
+   * Reads the event, computes its new version with `update` and saves it, atomically: no ticket sale
+   * can happen in between, so `update` can derive availability from the current counts. `update`
+   * returns null to change nothing. Resolves to the saved event, or undefined when nothing was saved.
+   */
+  updateEvent(id: string, update: (current: Event) => Event | null): Promise<Event | undefined>
   /**
    * Takes tickets out of the available counts, all or nothing: if any type is unknown or has fewer
    * tickets left than asked for, nothing changes. Must be atomic (a transaction in a real database),

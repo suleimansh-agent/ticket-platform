@@ -1,4 +1,4 @@
-import type { Order } from './types'
+import type { Order } from './types.ts'
 
 /** Storage-agnostic access to orders, like `EventRepository` for events. */
 export interface OrderRepository {

@@ -2,8 +2,9 @@
 
 A ticketing platform: people buy tickets for events, organizers add their events.
 
-So far: a home page listing events, and an event page where people pick tickets and buy them (with a fake payment
-step), ending on an order confirmation page. Everything is server-side rendered.
+So far: a home page listing events; an event page where people pick tickets and buy them (with a fake payment
+step), ending on an order confirmation page; and an organizer area where organizers sign up, sign in, and add and
+edit their own events and ticket types. Everything is server-side rendered.
 
 ## Stack
 
@@ -45,14 +46,24 @@ pages/                    Vike file-based routes
     +title.ts             Page title
     Page.telefunc.ts      onPlaceOrder(): runs on the server, called from the page
   orders/@id/             /orders/:id   order confirmation
+  organizer/              organizer area (sign-in required except login/signup)
+    index/                /organizer                    the organizer's events and sales
+    login/, signup/       /organizer/login, /signup     sign in, create an account
+    events/new/           /organizer/events/new         add an event
+    events/@id/edit/      /organizer/events/:id/edit    edit one of your events
   _error/                 404 and error page
-server/index.ts           Node server (dev + production)
+server/
+  index.ts                Node server (dev + production)
+  organizer.ts            Sessions and the organizer area's form POSTs
 src/
+  auth/password.ts        Password hashing (scrypt)
   components/             Presentational React components (tested in isolation)
   data/                   Data layer (server only)
+  organizer/              Event and account forms: reading and validation, shared by server and forms
   orders/                 Placing orders (server only)
   lib/checkout.ts         Checkout rules shared by browser and server (validation, totals, limits)
   lib/format.ts           Price and date formatting
+  lib/time.ts             Venue wall-clock time <-> ISO date with offset
   styles.css              Global styles
 ```
 
@@ -66,18 +77,21 @@ import { getEventRepository } from '../../src/data'
 const events = await getEventRepository().listEvents()
 ```
 
-- `src/data/EventRepository.ts`: the interface (`listEvents`, `getEvent`, `saveEvent`, `reserveTickets`,
-  `releaseTickets`), all async.
+- `src/data/EventRepository.ts`: the interface (`listEvents`, `getEvent`, `listEventsByOrganizer`, `saveEvent`,
+  `updateEvent`, `reserveTickets`, `releaseTickets`), all async.
 - `src/data/OrderRepository.ts`: the interface for orders (`createOrder`, `getOrder`).
-- `src/data/InMemoryEventRepository.ts` and `InMemoryOrderRepository.ts`: the current stores. They keep data in process
-  memory, events seeded with `src/data/sampleEvents.ts`, so **data (orders, sold tickets) resets whenever the server
-  restarts**.
-- `src/data/index.ts`: `getEventRepository()` and `getOrderRepository()` pick the implementations.
+- `src/data/SqliteEventRepository.ts`, `SqliteOrderRepository.ts` and `OrganizerRepository.ts` (accounts and
+  sessions): the stores, one SQLite file through Node's built-in `node:sqlite`. It lives at `data/tixly.db`
+  (git-ignored; set `DATABASE_PATH` to move it), is created on first start, and a fresh one is seeded with
+  `src/data/sampleEvents.ts`. Delete the file to start over.
+- `src/data/InMemoryEventRepository.ts` and `InMemoryOrderRepository.ts`: in-memory implementations, handy in tests.
+- `src/data/index.ts`: `getEventRepository()`, `getOrderRepository()` and `getOrganizerRepository()` pick the
+  implementations.
 
-To move to a real database, write classes implementing these interfaces (e.g. `PostgresEventRepository`) and return
-them from `src/data/index.ts`. Nothing in `pages/` or `src/components/` needs to change. `reserveTickets` must stay
-all-or-nothing and atomic (one transaction, e.g. `UPDATE ... SET available = available - $n WHERE available >= $n`),
-so the last ticket is never sold twice.
+To move to another database, write classes implementing these interfaces (e.g. `PostgresEventRepository`) and
+return them from `src/data/index.ts`. Nothing in `pages/` or `src/components/` needs to change. `reserveTickets` and
+`updateEvent` must stay atomic (one transaction; the SQLite store uses `BEGIN IMMEDIATE`), so the last ticket is
+never sold twice and an organizer's edit never loses a sale made while the form was open.
 
 Only import `src/data` (except its types) from `+data` hooks or other server code, never from components, so
 storage code is not shipped to the browser.
@@ -98,10 +112,43 @@ see that order, so treat it like a receipt.
 Money is stored in minor units (`priceCents`) with an ISO currency code; dates are ISO strings with an offset plus
 the venue's IANA time zone, and are always shown in the venue's local time, so server and browser render the same.
 
+## Organizer area
+
+Anyone can create an organizer account at `/organizer/signup` (name, email, password of 8+ characters) and then
+add events and edit their own. An organizer only sees and edits events they created; the sample events have no
+organizer, so nobody can edit them.
+
+- **Sign-in**: email and password. Passwords are hashed with scrypt; a session is a random token in an HttpOnly,
+  SameSite=Lax cookie (`tixly_session`, 30 days, `Secure` over HTTPS), and only its SHA-256 is stored.
+  `server/organizer.ts` reads it on every request and passes the organizer to Vike as `pageContext.organizer`.
+- **Forms** are plain HTML forms posted to the page's own URL and handled in `server/organizer.ts`: on success it
+  redirects (303), otherwise it renders the same page again with `pageContext.formState` (the submitted values and
+  error messages) and status 422. Validation lives in `src/organizer/` and is unit-tested.
+- **Protected pages** call `requireOrganizer(pageContext)` in their `+data` hook, which redirects to the sign-in page
+  and back afterwards.
+- Form posts from other sites are refused (Origin check).
+- An event's start time is entered as the venue's local time plus its time zone, and stored as an ISO date with
+  that zone's offset.
+- **Ticket types**: name, price and how many are for sale in total. That total is stored as the type's `capacity`;
+  `available` (what checkout takes from) is `capacity` minus what was sold. Changing the total on an event with
+  sales keeps what was sold: the new `available` is computed from the stored counts inside the same transaction
+  (`applyEventEdit` in `EventRepository.updateEvent`). The total can't go below what was sold, and a ticket type
+  with sales can't be removed (set its total to what was sold to stop selling it). The dashboard shows tickets
+  sold per event.
+
+Not built yet: password reset, email verification, rate limiting of sign-in attempts, deleting events, drafts.
+
+## Modules the server loads
+
+`server/*.ts` runs directly in Node (type stripping, no build step), so the `src/` modules it imports
+(`src/data`, `src/auth`, `src/organizer`, `src/lib/time.ts`) use `.ts` extensions in relative imports and only
+erasable TypeScript syntax (no enums or constructor parameter properties; `tsc` checks this).
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every push to `main` and on pull requests: install, type-check, test, build,
-then starts the production server and checks the home page, an event page and a 404. There is no deployment yet:
+then starts the production server and checks the home page, an event page, a 404, and an organizer signing up and
+creating an event. There is no deployment yet:
 `pnpm build && pnpm start` runs on any host with Node 24+.
 
 ## License

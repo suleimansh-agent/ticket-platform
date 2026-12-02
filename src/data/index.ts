@@ -1,26 +1,54 @@
 // Server-only entry point of the data layer. Import it from +data hooks,
 // telefunctions and other server code (all run on the server), never from components.
-import type { EventRepository } from './EventRepository'
-import { InMemoryEventRepository } from './InMemoryEventRepository'
-import { InMemoryOrderRepository } from './InMemoryOrderRepository'
-import type { OrderRepository } from './OrderRepository'
-import { sampleEvents } from './sampleEvents'
+import type { DatabaseSync } from 'node:sqlite'
+import { openDatabase } from './database.ts'
+import type { EventRepository } from './EventRepository.ts'
+import { OrganizerRepository } from './OrganizerRepository.ts'
+import type { OrderRepository } from './OrderRepository.ts'
+import { sampleEvents } from './sampleEvents.ts'
+import { SqliteEventRepository } from './SqliteEventRepository.ts'
+import { SqliteOrderRepository } from './SqliteOrderRepository.ts'
 
-export type { EventRepository, ReserveTicketsResult, TicketQuantity } from './EventRepository'
-export type { OrderRepository } from './OrderRepository'
-export type { Buyer, Event, EventSummary, Order, OrderLine, TicketType, Venue } from './types'
-export { toEventSummary } from './summary'
+export type { EventRepository, ReserveTicketsResult, TicketQuantity } from './EventRepository.ts'
+export type { OrderRepository } from './OrderRepository.ts'
+export type { OrganizerRepository } from './OrganizerRepository.ts'
+export type { Buyer, Event, EventSummary, Order, OrderLine, Organizer, TicketType, Venue } from './types.ts'
+export { toEventSummary } from './summary.ts'
 
-let eventRepository: EventRepository | undefined
-let orderRepository: OrderRepository | undefined
+/** Where the SQLite file lives; set DATABASE_PATH to move it. */
+export const databasePath = process.env.DATABASE_PATH || 'data/tixly.db'
 
-/** The repository the app uses. Swap the implementation here to change storage. */
+interface DataLayer {
+  db: DatabaseSync
+  events: SqliteEventRepository
+  orders: SqliteOrderRepository
+  organizers: OrganizerRepository
+}
+
+// The Express server (plain Node) and the +data hooks and telefunctions (loaded through Vite) each
+// get their own copy of this module, so the connection lives on globalThis to keep one per process.
+const store = globalThis as typeof globalThis & { __tixlyData?: DataLayer }
+
+function dataLayer(): DataLayer {
+  if (!store.__tixlyData) {
+    const db = openDatabase(databasePath)
+    const events = new SqliteEventRepository(db)
+    // A fresh database starts with the sample events so the site isn't empty.
+    events.seedIfEmpty(sampleEvents)
+    store.__tixlyData = { db, events, orders: new SqliteOrderRepository(db), organizers: new OrganizerRepository(db) }
+  }
+  return store.__tixlyData
+}
+
+/** The repositories the app uses. Swap the implementations here to change storage. */
 export function getEventRepository(): EventRepository {
-  eventRepository ??= new InMemoryEventRepository(sampleEvents)
-  return eventRepository
+  return dataLayer().events
 }
 
 export function getOrderRepository(): OrderRepository {
-  orderRepository ??= new InMemoryOrderRepository()
-  return orderRepository
+  return dataLayer().orders
+}
+
+export function getOrganizerRepository(): OrganizerRepository {
+  return dataLayer().organizers
 }

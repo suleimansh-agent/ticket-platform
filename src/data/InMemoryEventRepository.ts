@@ -1,5 +1,5 @@
-import type { EventRepository, ReserveTicketsResult, TicketQuantity } from './EventRepository'
-import type { Event } from './types'
+import type { EventRepository, ReserveTicketsResult, TicketQuantity } from './EventRepository.ts'
+import type { Event } from './types.ts'
 
 /** Keeps events in process memory. Data resets when the server restarts. */
 export class InMemoryEventRepository implements EventRepository {
@@ -20,8 +20,21 @@ export class InMemoryEventRepository implements EventRepository {
     return event && structuredClone(event)
   }
 
+  async listEventsByOrganizer(organizerId: string): Promise<Event[]> {
+    return (await this.listEvents()).filter((event) => event.organizerId === organizerId)
+  }
+
   async saveEvent(event: Event): Promise<void> {
     this.events.set(event.id, structuredClone(event))
+  }
+
+  // Synchronous between read and write, like reserveTickets below.
+  async updateEvent(id: string, update: (current: Event) => Event | null): Promise<Event | undefined> {
+    const current = this.events.get(id)
+    const next = current && update(structuredClone(current))
+    if (!next) return undefined
+    this.events.set(next.id, structuredClone(next))
+    return structuredClone(next)
   }
 
   // Check and update run synchronously (no await in between), so concurrent

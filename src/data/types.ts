@@ -11,6 +11,11 @@ export interface TicketType {
   priceCents: number
   /** Tickets of this type still for sale; 0 means sold out. */
   available: number
+  /**
+   * How many tickets of this type were put on sale in total, so `capacity - available` have been sold
+   * (or are being bought). Set for organizers' events; the sample events don't have it.
+   */
+  capacity?: number
 }
 
 export interface Event {
@@ -25,6 +30,15 @@ export interface Event {
   /** ISO 4217 currency code, e.g. "EUR". */
   currency: string
   ticketTypes: TicketType[]
+  /** The organizer who owns the event and may edit it. Absent for seeded sample events. */
+  organizerId?: string
+}
+
+/** An organizer account as the app sees it (never includes the password hash). */
+export interface Organizer {
+  id: string
+  name: string
+  email: string
 }
 
 /** The fields the home page needs; keeps list payloads small. */
