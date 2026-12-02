@@ -2,6 +2,7 @@
 // Dev:  pnpm dev    -> Vite dev middleware with HMR
 // Prod: pnpm build && pnpm start
 import express from 'express'
+import { serve as serveTelefunc } from 'telefunc'
 import { createDevMiddleware, renderPage } from 'vike/server'
 
 const isProduction = process.env.NODE_ENV === 'production'
@@ -17,6 +18,23 @@ if (isProduction) {
   const { devMiddleware } = await createDevMiddleware({ root })
   app.use(devMiddleware)
 }
+
+// Telefunc: remote calls from the browser to server functions in *.telefunc.ts files.
+app.post('/_telefunc', async (req, res, next) => {
+  try {
+    const httpResponse = await serveTelefunc({
+      url: req.originalUrl,
+      method: req.method,
+      readable: req,
+      headers: req.headers,
+    })
+    res.status(httpResponse.statusCode)
+    httpResponse.headers.forEach(([name, value]) => res.setHeader(name, value))
+    await httpResponse.pipe(res)
+  } catch (err) {
+    next(err)
+  }
+})
 
 app.get('/{*path}', async (req, res, next) => {
   try {

@@ -11,8 +11,8 @@ export const sampleEvents: Event[] = [
     venue: { name: 'Blue Cellar', city: 'Berlin', address: 'Oranienstraße 12, 10999 Berlin' },
     currency: 'EUR',
     ticketTypes: [
-      { id: 'standard', name: 'Standard', priceCents: 2500 },
-      { id: 'table', name: 'Reserved table seat', priceCents: 4000 },
+      { id: 'standard', name: 'Standard', priceCents: 2500, available: 80 },
+      { id: 'table', name: 'Reserved table seat', priceCents: 4000, available: 0 },
     ],
   },
   {
@@ -25,9 +25,10 @@ export const sampleEvents: Event[] = [
     venue: { name: 'Riverside Hall', city: 'London', address: '1 Thames Walk, London SE1' },
     currency: 'GBP',
     ticketTypes: [
-      { id: 'early-bird', name: 'Early bird', priceCents: 14900 },
-      { id: 'regular', name: 'Regular', priceCents: 19900 },
-      { id: 'student', name: 'Student', priceCents: 7900 },
+      { id: 'early-bird', name: 'Early bird', priceCents: 14900, available: 0 },
+      { id: 'regular', name: 'Regular', priceCents: 19900, available: 250 },
+      { id: 'student', name: 'Student', priceCents: 7900, available: 40 },
+      { id: 'vip', name: 'VIP', priceCents: 34900, available: 20 },
     ],
   },
   {
@@ -40,8 +41,8 @@ export const sampleEvents: Event[] = [
     venue: { name: 'Westerpark Lawn', city: 'Amsterdam', address: 'Haarlemmerweg 8, Amsterdam' },
     currency: 'EUR',
     ticketTypes: [
-      { id: 'lawn', name: 'Lawn', priceCents: 1200 },
-      { id: 'deckchair', name: 'Deckchair', priceCents: 1800 },
+      { id: 'lawn', name: 'Lawn', priceCents: 1200, available: 400 },
+      { id: 'deckchair', name: 'Deckchair', priceCents: 1800, available: 60 },
     ],
   },
   {
@@ -52,6 +53,6 @@ export const sampleEvents: Event[] = [
     timeZone: 'America/New_York',
     venue: { name: 'Battery Park', city: 'New York', address: 'Battery Park, New York, NY 10004' },
     currency: 'USD',
-    ticketTypes: [{ id: 'runner', name: 'Runner entry', priceCents: 8500 }],
+    ticketTypes: [{ id: 'runner', name: 'Runner entry', priceCents: 8500, available: 1500 }],
   },
 ]

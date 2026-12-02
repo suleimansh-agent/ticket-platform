@@ -1,7 +1,9 @@
-import type { Event } from '../data/types'
-import { formatEventDate, formatPrice } from '../lib/format'
+import { formatEventDate } from '../lib/format'
+import { TicketPurchase, type TicketPurchaseProps } from './TicketPurchase'
 
-export function EventDetails({ event }: { event: Event }) {
+export type EventDetailsProps = TicketPurchaseProps
+
+export function EventDetails({ event, placeOrder, onOrderPlaced }: EventDetailsProps) {
   return (
     <article className="event-details">
       <a className="back-link" href="/">
@@ -28,21 +30,8 @@ export function EventDetails({ event }: { event: Event }) {
 
       <section aria-labelledby="tickets-heading">
         <h2 id="tickets-heading">Tickets</h2>
-        {event.ticketTypes.length === 0 ? (
-          <p className="muted">Tickets are not on sale yet.</p>
-        ) : (
-          <ul className="ticket-list">
-            {event.ticketTypes.map((ticket) => (
-              <li key={ticket.id} className="ticket-row">
-                <span>{ticket.name}</span>
-                <span className="ticket-row__price">{formatPrice(ticket.priceCents, event.currency)}</span>
-                <button type="button" className="button" disabled title="Checkout is coming soon">
-                  Buy
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        {/* Keyed by event so moving between event pages starts a fresh selection. */}
+        <TicketPurchase key={event.id} event={event} placeOrder={placeOrder} onOrderPlaced={onOrderPlaced} />
       </section>
     </article>
   )
