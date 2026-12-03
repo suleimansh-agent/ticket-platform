@@ -29,6 +29,13 @@ CREATE TABLE IF NOT EXISTS orders (
   created_at TEXT NOT NULL,
   data TEXT NOT NULL
 );
+-- "My tickets" finds a buyer's orders by email, whatever its case.
+CREATE INDEX IF NOT EXISTS orders_by_buyer_email ON orders (lower(json_extract(data, '$.buyer.email')), created_at);
+-- At most one row per order: an order is checked in once.
+CREATE TABLE IF NOT EXISTS check_ins (
+  order_id TEXT PRIMARY KEY REFERENCES orders(id),
+  checked_in_at TEXT NOT NULL
+);
 `
 
 /** Opens (and creates if needed) the database at `path`, or an in-memory one for ":memory:". */

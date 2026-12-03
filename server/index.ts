@@ -4,8 +4,9 @@
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { serve as serveTelefunc } from 'telefunc'
 import { createDevMiddleware, renderPage } from 'vike/server'
-import { getEventRepository, getOrganizerRepository } from '../src/data/index.ts'
+import { getEventRepository, getOrderRepository, getOrganizerRepository } from '../src/data/index.ts'
 import { currentOrganizer, organizerRoutes, sessionMiddleware, type RenderPage } from './organizer.ts'
+import { ticketRoutes } from './tickets.ts'
 
 const isProduction = process.env.NODE_ENV === 'production'
 const root = new URL('..', import.meta.url).pathname
@@ -45,12 +46,16 @@ const render: RenderPage = async (req, res, next, extra = {}) => {
   if (!httpResponse) return next()
   httpResponse.headers.forEach(([name, value]) => res.setHeader(name, value))
   // A form shown again with errors answers 422, so it isn't mistaken for a success.
-  res.status(extra.formState && httpResponse.statusCode === 200 ? 422 : httpResponse.statusCode)
+  const formErrors = extra.formState && Object.keys(extra.formState.errors).length > 0
+  res.status(formErrors && httpResponse.statusCode === 200 ? 422 : httpResponse.statusCode)
   httpResponse.pipe(res)
 }
 
 app.use(sessionMiddleware(getOrganizerRepository()))
-app.use(organizerRoutes({ events: getEventRepository(), organizers: getOrganizerRepository(), render }))
+app.use(
+  organizerRoutes({ events: getEventRepository(), organizers: getOrganizerRepository(), orders: getOrderRepository(), render }),
+)
+app.use(ticketRoutes({ render }))
 
 app.get('/{*path}', (req: Request, res: Response, next: NextFunction) => render(req, res, next))
 

@@ -14,6 +14,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           </a>
           <nav aria-label="Main">
             <a href="/">Events</a>
+            <a href="/tickets">My tickets</a>
             {organizer ? (
               <>
                 <a href="/organizer">Your events</a>

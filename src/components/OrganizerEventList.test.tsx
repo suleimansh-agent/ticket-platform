@@ -1,0 +1,27 @@
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { OrganizerEventList } from './OrganizerEventList'
+
+describe('OrganizerEventList', () => {
+  it('links each event to its check-in page', () => {
+    render(
+      <OrganizerEventList
+        events={[
+          {
+            id: 'gig-a1b2c3',
+            name: 'Gig',
+            startsAt: '2027-01-01T20:00:00+00:00',
+            timeZone: 'UTC',
+            currency: 'EUR',
+            venue: { name: 'Hall', city: 'Town', address: 'Street 1' },
+            priceFromCents: 1000,
+            soldOut: false,
+            sold: 3,
+            forSale: 100,
+          },
+        ]}
+      />,
+    )
+    expect(screen.getByRole('link', { name: /^Check in\s*Gig$/ })).toHaveAttribute('href', '/organizer/events/gig-a1b2c3/check-in')
+  })
+})
