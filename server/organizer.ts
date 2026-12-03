@@ -1,20 +1,27 @@
-// Organizer area: sessions and the form POSTs (sign up, sign in, sign out, create and edit events).
+// Organizer area: sessions and the form POSTs (sign up, sign in, sign out, create and edit events, check-in).
 // Pages themselves are rendered by Vike; when a form has errors, the same page is rendered again
 // with `formState` so it shows the submitted values and messages.
 import { randomBytes } from 'node:crypto'
 import express, { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express'
 import { dummyPasswordHash, hashPassword, verifyPassword } from '../src/auth/password.ts'
 import type { EventRepository } from '../src/data/EventRepository.ts'
+import type { OrderRepository } from '../src/data/OrderRepository.ts'
 import type { OrganizerRepository } from '../src/data/OrganizerRepository.ts'
 import type { Organizer } from '../src/data/types.ts'
 import { readLoginForm, readSignupForm } from '../src/organizer/accountForms.ts'
 import { applyEventEdit, readEventForm, validateEventForm } from '../src/organizer/eventForm.ts'
-import { safeNextPath, slugify, type FormErrors, type FormState } from '../src/organizer/forms.ts'
+import { field, safeNextPath, slugify, type FormErrors, type FormState } from '../src/organizer/forms.ts'
+import { checkInOrder, type CheckInOutcome } from '../src/orders/checkIn.ts'
 
 export const SESSION_COOKIE = 'tixly_session'
 
 /** Renders the requested URL with Vike; `extra` is added to the page context. */
-export type RenderPage = (req: Request, res: Response, next: NextFunction, extra?: { formState?: FormState<unknown> }) => Promise<void>
+export type RenderPage = (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+  extra?: { formState?: FormState<unknown>; checkIn?: CheckInOutcome },
+) => Promise<void>
 
 export function currentOrganizer(res: Response): Organizer | null {
   return (res.locals.organizer as Organizer | null | undefined) ?? null
@@ -47,7 +54,7 @@ export function sessionMiddleware(organizers: OrganizerRepository): RequestHandl
  * Refuses form posts from other sites. Session cookies are SameSite=Lax (not sent on cross-site POSTs);
  * this also stops another site from signing a visitor into an account it controls.
  */
-const sameOriginPosts: RequestHandler = (req, res, next) => {
+export const sameOriginPosts: RequestHandler = (req, res, next) => {
   if (req.method !== 'POST') return next()
   const origin = req.get('origin')
   if (origin === undefined) return next() // not sent by some older browsers; SameSite still applies
@@ -63,11 +70,12 @@ const sameOriginPosts: RequestHandler = (req, res, next) => {
 export interface OrganizerRoutesOptions {
   events: EventRepository
   organizers: OrganizerRepository
+  orders: OrderRepository
   render: RenderPage
   now?: () => Date
 }
 
-export function organizerRoutes({ events, organizers, render, now = () => new Date() }: OrganizerRoutesOptions): Router {
+export function organizerRoutes({ events, organizers, orders, render, now = () => new Date() }: OrganizerRoutesOptions): Router {
   const router = Router()
   router.use('/organizer', sameOriginPosts, express.urlencoded({ extended: false, limit: '100kb' }))
 
@@ -147,6 +155,15 @@ export function organizerRoutes({ events, organizers, render, now = () => new Da
     })
     if (!saved) return render(req, res, next, editErrors && { formState: { values, errors: editErrors } })
     res.redirect(303, `/organizer?saved=${encodeURIComponent(saved.id)}`)
+  })
+
+  // Shows the result on the same page (no redirect), with the field empty and focused for the next ticket.
+  router.post('/organizer/events/:id/check-in', requireOrganizer, async (req, res, next) => {
+    const organizer = currentOrganizer(res)!
+    const event = await events.getEvent(String(req.params.id))
+    if (!event || event.organizerId !== organizer.id) return render(req, res, next)
+    const checkIn = await checkInOrder(field(req.body ?? {}, 'code'), event.id, { orders, now })
+    await render(req, res, next, { checkIn })
   })
 
   return router

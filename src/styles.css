@@ -185,3 +185,39 @@ section.checkout { padding: 1.25rem; background: var(--surface); border: 1px sol
 .zone-picker__region { flex: 1; min-width: 0; color: var(--muted); font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zone-picker__offset { color: var(--muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .zone-picker__empty { padding: 0.625rem 0.75rem; color: var(--muted); font-size: 0.875rem; }
+
+/* My tickets, the ticket page and the organizer's check-in page */
+.order-confirmation__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; }
+.my-tickets { max-width: 760px; }
+.my-tickets__form, .check-in__form { max-width: 26rem; justify-items: start; }
+.my-tickets__form .field, .check-in__form .field { width: 100%; }
+.my-tickets__form { margin: 1.5rem 0 2rem; }
+.my-tickets__count { font-size: 1.0625rem; margin: 0 0 1rem; }
+.my-tickets__list { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; }
+.my-tickets__order { margin: 0; }
+.my-tickets__order-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 0.5rem; }
+.my-tickets__order h3 { margin: 0 0 0.25rem; font-size: 1.125rem; }
+.my-tickets__order-head p { margin: 0; }
+.my-tickets__order-head .button { flex-shrink: 0; }
+.my-tickets__meta { margin: 0; font-size: 0.875rem; }
+.my-tickets__meta .order-number { font-size: inherit; }
+.my-tickets__used { color: #1b6b3a; }
+.ticket-pass { max-width: 520px; }
+.ticket-pass__card { margin-top: 0; }
+.ticket-pass__card h1 { margin: 0 0 0.25rem; font-size: 1.5rem; }
+.ticket-pass__code { display: grid; justify-items: center; gap: 0.25rem; margin: 1.25rem 0; padding: 1.25rem 1rem 0.75rem; border: 1px dashed var(--border); border-radius: var(--radius); text-align: center; }
+.ticket-pass__code p { margin: 0; }
+.qr-code { max-width: 100%; height: auto; }
+.ticket-pass__used { font-weight: 600; color: #1b6b3a; }
+.check-in__form { margin-top: 1.5rem; }
+.check-in__form .field input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.125rem; letter-spacing: 0.04em; }
+.check-in__result { margin-top: 1.25rem; padding: 1rem 1.25rem; border-radius: var(--radius); border: 2px solid; }
+.check-in__result p { margin: 0.125rem 0; }
+.check-in__headline { font-size: 1.25rem; font-weight: 700; }
+.check-in__result--ok { background: #ecfdf3; color: #05603a; border-color: #32d583; }
+.check-in__result--used { background: #fef3f2; color: #912018; border-color: #f97066; }
+.check-in__result--error { background: #fffaeb; color: #93370d; border-color: #fdb022; }
+.check-in__tickets { margin: 0.5rem 0 0; padding-left: 1.25rem; }
+@media (max-width: 560px) {
+  .my-tickets__order-head { flex-direction: column; }
+}

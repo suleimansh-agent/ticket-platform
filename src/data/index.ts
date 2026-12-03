@@ -10,7 +10,7 @@ import { SqliteEventRepository } from './SqliteEventRepository.ts'
 import { SqliteOrderRepository } from './SqliteOrderRepository.ts'
 
 export type { EventRepository, ReserveSeatsResult, ReserveTicketsResult, TicketQuantity } from './EventRepository.ts'
-export type { OrderRepository } from './OrderRepository.ts'
+export type { CheckInResult, OrderRepository } from './OrderRepository.ts'
 export type { OrganizerRepository } from './OrganizerRepository.ts'
 export type {
   Buyer,

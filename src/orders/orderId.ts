@@ -13,3 +13,13 @@ export function generateOrderId(): string {
   }
   return id.length === LENGTH ? `TX-${id}` : generateOrderId()
 }
+
+/**
+ * Reads an order number as it was typed, pasted or scanned ("tx-7k3p 9qab", "7K3P9QAB"): "TX-7K3P9QAB", or null when
+ * it can't be one.
+ */
+export function parseOrderCode(input: string): string | null {
+  const compact = input.toUpperCase().replace(/[\s-]/g, '')
+  const match = /^(?:TX)?([A-Z0-9]{8})$/.exec(compact)
+  return match ? `TX-${match[1]}` : null
+}

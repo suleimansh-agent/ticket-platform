@@ -119,4 +119,6 @@ export interface Order {
   totalCents: number
   /** ISO 8601 date-time (UTC). */
   createdAt: string
+  /** When the order's tickets were let in at the door (ISO 8601, UTC). Absent until then. */
+  checkedInAt?: string
 }

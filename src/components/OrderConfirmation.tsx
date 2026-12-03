@@ -26,9 +26,16 @@ export function OrderConfirmation({ order }: { order: Order }) {
         </p>
       </section>
 
-      <a className="button" href="/">
-        Browse more events
-      </a>
+      <div className="order-confirmation__actions">
+        <a className="button" href={`/tickets/${encodeURIComponent(order.id)}`}>
+          Show ticket
+        </a>
+        <a className="button button--secondary" href="/tickets">
+          My tickets
+        </a>
+        <a href="/">Browse more events</a>
+      </div>
+      <p className="muted">To find your tickets again later, open My tickets and enter the email you bought with.</p>
     </article>
   )
 }

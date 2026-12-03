@@ -3,8 +3,10 @@
 A ticketing platform: people buy tickets for events, organizers add their events.
 
 So far: a home page listing events; an event page where people pick tickets (or, at a venue with numbered seats,
-their seats on a seat map) and buy them (with a fake payment step), ending on an order confirmation page; and an
-organizer area where organizers sign up, sign in, and add and edit their own events, ticket types and seat maps.
+their seats on a seat map) and buy them (with a fake payment step), ending on an order confirmation page; a My tickets
+page where buyers find their orders again by email, each with a ticket page showing a QR code; and an organizer area
+where organizers sign up, sign in, add and edit their own events, ticket types and seat maps, and check tickets in at
+the door.
 Everything is server-side rendered.
 
 ## Stack
@@ -47,21 +49,25 @@ pages/                    Vike file-based routes
     +title.ts             Page title
     Page.telefunc.ts      onPlaceOrder(): runs on the server, called from the page
   orders/@id/             /orders/:id   order confirmation
+  tickets/index/          /tickets      My tickets: a buyer's orders, found by email
+  tickets/@id/            /tickets/:id  one order's ticket, with its QR code
   organizer/              organizer area (sign-in required except login/signup)
     index/                /organizer                    the organizer's events and sales
     login/, signup/       /organizer/login, /signup     sign in, create an account
     events/new/           /organizer/events/new         add an event
     events/@id/edit/      /organizer/events/:id/edit    edit one of your events
+    events/@id/check-in/  /organizer/events/:id/check-in  check tickets in at the door
   _error/                 404 and error page
 server/
   index.ts                Node server (dev + production)
-  organizer.ts            Sessions and the organizer area's form POSTs
+  organizer.ts            Sessions and the organizer area's form POSTs (including check-in)
+  tickets.ts              The My tickets form POST
 src/
   auth/password.ts        Password hashing (scrypt)
   components/             Presentational React components (tested in isolation)
   data/                   Data layer (server only)
   organizer/              Event and account forms: reading and validation, shared by server and forms
-  orders/                 Placing orders (server only)
+  orders/                 Placing orders, checking them in, their QR codes (server only)
   lib/checkout.ts         Checkout rules shared by browser and server (validation, totals, limits)
   lib/seats.ts            Seat map helpers shared by browser and server (labels, free seats, order lines, checks)
   lib/format.ts           Price and date formatting
@@ -81,7 +87,8 @@ const events = await getEventRepository().listEvents()
 
 - `src/data/EventRepository.ts`: the interface (`listEvents`, `getEvent`, `listEventsByOrganizer`, `saveEvent`,
   `updateEvent`, `reserveTickets`, `releaseTickets`, `reserveSeats`, `releaseSeats`), all async.
-- `src/data/OrderRepository.ts`: the interface for orders (`createOrder`, `getOrder`).
+- `src/data/OrderRepository.ts`: the interface for orders (`createOrder`, `getOrder`, `listOrdersByEmail`,
+  `checkIn`).
 - `src/data/SqliteEventRepository.ts`, `SqliteOrderRepository.ts` and `OrganizerRepository.ts` (accounts and
   sessions): the stores, one SQLite file through Node's built-in `node:sqlite`. It lives at `data/tixly.db`
   (git-ignored; set `DATABASE_PATH` to move it), is created on first start, and a fresh one is seeded with
@@ -92,8 +99,9 @@ const events = await getEventRepository().listEvents()
 
 To move to another database, write classes implementing these interfaces (e.g. `PostgresEventRepository`) and
 return them from `src/data/index.ts`. Nothing in `pages/` or `src/components/` needs to change. `reserveTickets`,
-`reserveSeats` and `updateEvent` must stay atomic (one transaction; the SQLite store uses `BEGIN IMMEDIATE`), so the
-last ticket or a seat is never sold twice and an organizer's edit never loses a sale made while the form was open.
+`reserveSeats`, `updateEvent` and `checkIn` must stay atomic (one transaction; the SQLite store uses `BEGIN IMMEDIATE`), so the
+last ticket or a seat is never sold twice, an organizer's edit never loses a sale made while the form was open, and a
+ticket is never let in twice.
 
 Only import `src/data` (except its types) from `+data` hooks or other server code, never from components, so
 storage code is not shipped to the browser.
@@ -129,6 +137,26 @@ Events whose venue has no seat map work as before.
 
 Money is stored in minor units (`priceCents`) with an ISO currency code; dates are ISO strings with an offset plus
 the venue's IANA time zone, and are always shown in the venue's local time, so server and browser render the same.
+
+## My tickets and check-in
+
+**My tickets** (`/tickets`, linked from the header and the order confirmation): the buyer types the email they bought
+with and sees every order placed with it, ignoring case, newest first: event, date, venue, ticket types, seats,
+quantities, total, and whether it was checked in. The email is sent as a form POST (`server/tickets.ts`), so it stays out
+of URLs and logs. There is no email verification yet: **anyone who types an email sees that email's orders**, and with
+them the order numbers that get people in. Sending a link by email instead is the next step before this goes live.
+
+**Ticket page** (`/tickets/<order number>`): the event, the tickets and seats, and a QR code holding just the order
+number (`TX-…`), made on the server (`src/orders/ticketQr.ts`, with [uqr](https://github.com/unjs/uqr)) and drawn as
+SVG, so the encoder isn't shipped to the browser. Like the confirmation page, anyone with the link can see it.
+
+**Check-in** (`/organizer/events/<id>/check-in`, linked from the dashboard; only the event's organizer): door staff
+type or paste an order number, or scan the QR code with a scanner that types like a keyboard, and press Enter. The
+number is read leniently (any case, spaces, with or without `TX-`). The page then says, in big colors, one of:
+checked in (green, with the buyer's name and tickets), already used and when (red, in the venue's time), no such order,
+an order for another event, or not an order number; the field is empty and focused again for the next ticket. An order
+is checked in as a whole, once: check-ins have their own table (`check_ins`, the order id as primary key), so two doors
+scanning the same ticket at once let it in only once. The ticket page and My tickets show when an order was checked in.
 
 ## Organizer area
 
@@ -172,8 +200,7 @@ erasable TypeScript syntax (no enums or constructor parameter properties; `tsc` 
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every push to `main` and on pull requests: install, type-check, test, build,
-then starts the production server and checks the home page, an event page, a 404, and an organizer signing up and
-creating an event. There is no deployment yet:
+then starts the production server and checks the home page, an event page and a 404. There is no deployment yet:
 `pnpm build && pnpm start` runs on any host with Node 24+.
 
 ## License

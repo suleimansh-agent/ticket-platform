@@ -20,3 +20,8 @@ export function formatEventDate(iso: string, timeZone: string): string {
     timeZone,
   }).format(new Date(iso))
 }
+
+/** A day in the given time zone, e.g. "Dec 1, 2026". */
+export function formatDate(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', year: 'numeric', timeZone }).format(new Date(iso))
+}

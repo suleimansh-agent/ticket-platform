@@ -44,12 +44,19 @@ export function validateBuyer({ name, email }: { name: string; email: string }):
   const trimmedName = name.trim()
   if (!trimmedName) errors.name = 'Enter your name.'
   else if (trimmedName.length > MAX_NAME_LENGTH) errors.name = `Use at most ${MAX_NAME_LENGTH} characters.`
-  const trimmedEmail = email.trim()
-  if (!trimmedEmail) errors.email = 'Enter your email address.'
-  else if (trimmedEmail.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(trimmedEmail)) {
-    errors.email = 'Enter a valid email address, like name@example.com.'
-  }
+  const emailError = validateEmail(email)
+  if (emailError) errors.email = emailError
   return errors
+}
+
+/** The problem with an email address as typed, or undefined when it looks right. */
+export function validateEmail(email: string): string | undefined {
+  const trimmed = email.trim()
+  if (!trimmed) return 'Enter your email address.'
+  if (trimmed.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(trimmed)) {
+    return 'Enter a valid email address, like name@example.com.'
+  }
+  return undefined
 }
 
 /** How many of this type can be picked right now: 0 when sold out. */
