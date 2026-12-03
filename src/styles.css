@@ -173,3 +173,12 @@ section.checkout { padding: 1.25rem; background: var(--surface); border: 1px sol
 @media (max-width: 560px) {
   .ticket-editor__row.seat-editor__row { grid-template-columns: 1fr; }
 }
+
+.zone-picker { position: relative; }
+.zone-picker__list { position: absolute; z-index: 10; top: calc(100% + 0.25rem); left: 0; right: 0; max-height: 17rem; overflow-y: auto; margin: 0; padding: 0.25rem; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); }
+.zone-picker__option { display: flex; align-items: baseline; gap: 0.5rem; padding: 0.375rem 0.5rem; border-radius: 6px; cursor: pointer; }
+.zone-picker__option[aria-selected='true'] { background: #eeedfd; }
+.zone-picker__option--chosen .zone-picker__city { font-weight: 600; }
+.zone-picker__region { flex: 1; min-width: 0; color: var(--muted); font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zone-picker__offset { color: var(--muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.zone-picker__empty { padding: 0.625rem 0.75rem; color: var(--muted); font-size: 0.875rem; }

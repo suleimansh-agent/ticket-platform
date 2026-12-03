@@ -29,7 +29,7 @@ function wallClockParts(ms: number, timeZone: string) {
 }
 
 /** The zone's offset from UTC at the given instant, in milliseconds. */
-function offsetAt(ms: number, timeZone: string): number {
+export function offsetAt(ms: number, timeZone: string): number {
   const p = wallClockParts(ms, timeZone)
   const wall = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second)
   return wall - Math.floor(ms / 1000) * 1000

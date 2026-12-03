@@ -3,6 +3,7 @@ import { CURRENCIES, MAX_TICKET_TYPES, type EventFormValues, type TicketTypeValu
 import type { FormErrors } from '../organizer/forms.ts'
 import { Field, FormAlert } from './FormField'
 import { SeatMapEditor } from './SeatMapEditor'
+import { TimeZonePicker } from './TimeZonePicker'
 
 interface EventFormProps {
   action: string
@@ -29,6 +30,7 @@ export function EventForm({ action, values, errors, timeZones, submitLabel, sold
     setRows((current) => [...current, { id: '', name: '', price: '', quantity: '', key: Math.max(-1, ...current.map((r) => r.key)) + 1, errorIndex: null }])
   const removeRow = (key: number) => setRows((current) => current.filter((r) => r.key !== key))
   const [seated, setSeated] = useState(values.seated)
+  const [startsAt, setStartsAt] = useState(values.startsAt)
   const renameRow = (key: number, name: string) => setRows((current) => current.map((r) => (r.key === key ? { ...r, name } : r)))
 
   return (
@@ -45,18 +47,18 @@ export function EventForm({ action, values, errors, timeZones, submitLabel, sold
         </Field>
         <div className="field-row">
           <Field label="Starts at" name="startsAt" error={errors.startsAt} hint="Local time at the venue.">
-            {(p) => <input {...p} type="datetime-local" defaultValue={values.startsAt} required />}
+            {(p) => <input {...p} type="datetime-local" defaultValue={values.startsAt} onChange={(e) => setStartsAt(e.target.value)} required />}
           </Field>
-          <Field label="Time zone" name="timeZone" error={errors.timeZone} hint="Where the venue is.">
+          <Field label="Time zone" name="timeZone" error={errors.timeZone} hint="Where the venue is. Type a city to search.">
             {(p) => (
-              <select {...p} defaultValue={values.timeZone} required>
-                <option value="">Choose…</option>
-                {timeZones.map((tz) => (
-                  <option key={tz} value={tz}>
-                    {tz.replaceAll('_', ' ')}
-                  </option>
-                ))}
-              </select>
+              <TimeZonePicker
+                {...p}
+                timeZones={timeZones}
+                defaultValue={values.timeZone}
+                at={startsAt}
+                // A new form starts on the organizer's own zone; one sent back with errors keeps what was sent.
+                suggestBrowserZone={Object.keys(errors).length === 0}
+              />
             )}
           </Field>
         </div>
