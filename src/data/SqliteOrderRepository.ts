@@ -43,6 +43,13 @@ export class SqliteOrderRepository implements OrderRepository {
       .map(toOrder)
   }
 
+  async listOrdersByEvent(eventId: string): Promise<Order[]> {
+    return this.db
+      .prepare(`${SELECT_ORDERS} WHERE o.event_id = ? ORDER BY o.created_at DESC, o.rowid DESC`)
+      .all(eventId)
+      .map(toOrder)
+  }
+
   async checkIn(orderId: string, eventId: string, at: Date): Promise<CheckInResult> {
     return transaction(this.db, () => {
       const order = this.findOrder(orderId)

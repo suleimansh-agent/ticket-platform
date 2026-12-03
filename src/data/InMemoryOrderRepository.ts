@@ -18,12 +18,11 @@ export class InMemoryOrderRepository implements OrderRepository {
 
   async listOrdersByEmail(email: string): Promise<Order[]> {
     const wanted = email.trim().toLowerCase()
-    // Map keeps insertion order, so reversing puts orders placed in the same instant newest first too.
-    return [...this.orders.values()]
-      .reverse()
-      .filter((order) => order.buyer.email.toLowerCase() === wanted)
-      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0))
-      .map((order) => structuredClone(order))
+    return this.newestFirst((order) => order.buyer.email.toLowerCase() === wanted)
+  }
+
+  async listOrdersByEvent(eventId: string): Promise<Order[]> {
+    return this.newestFirst((order) => order.event.id === eventId)
   }
 
   async checkIn(orderId: string, eventId: string, at: Date): Promise<CheckInResult> {
@@ -33,5 +32,14 @@ export class InMemoryOrderRepository implements OrderRepository {
     if (order.checkedInAt) return { status: 'already-checked-in', order: structuredClone(order) }
     order.checkedInAt = at.toISOString()
     return { status: 'checked-in', order: structuredClone(order) }
+  }
+
+  private newestFirst(keep: (order: Order) => boolean): Order[] {
+    // Map keeps insertion order, so reversing puts orders placed in the same instant newest first too.
+    return [...this.orders.values()]
+      .reverse()
+      .filter(keep)
+      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0))
+      .map((order) => structuredClone(order))
   }
 }

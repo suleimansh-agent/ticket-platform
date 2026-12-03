@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { OrganizerEventList } from './OrganizerEventList'
 
 describe('OrganizerEventList', () => {
-  it('links each event to its check-in page', () => {
+  it('links each event to its sales and check-in pages', () => {
     render(
       <OrganizerEventList
         events={[
@@ -22,6 +22,7 @@ describe('OrganizerEventList', () => {
         ]}
       />,
     )
+    expect(screen.getByRole('link', { name: /^Sales\s*Gig$/ })).toHaveAttribute('href', '/organizer/events/gig-a1b2c3/sales')
     expect(screen.getByRole('link', { name: /^Check in\s*Gig$/ })).toHaveAttribute('href', '/organizer/events/gig-a1b2c3/check-in')
   })
 })

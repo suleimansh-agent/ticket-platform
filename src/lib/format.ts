@@ -25,3 +25,15 @@ export function formatEventDate(iso: string, timeZone: string): string {
 export function formatDate(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', year: 'numeric', timeZone }).format(new Date(iso))
 }
+
+/** A moment in the given time zone, without the weekday, e.g. "Dec 1, 2026, 6:42 PM". */
+export function formatDateTime(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat(LOCALE, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone,
+  }).format(new Date(iso))
+}

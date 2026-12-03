@@ -1,4 +1,5 @@
-// Organizer area: sessions and the form POSTs (sign up, sign in, sign out, create and edit events, check-in).
+// Organizer area: sessions, the form POSTs (sign up, sign in, sign out, create and edit events, check-in) and the
+// sales CSV download.
 // Pages themselves are rendered by Vike; when a form has errors, the same page is rendered again
 // with `formState` so it shows the submitted values and messages.
 import { randomBytes } from 'node:crypto'
@@ -11,6 +12,7 @@ import type { Organizer } from '../src/data/types.ts'
 import { readLoginForm, readSignupForm } from '../src/organizer/accountForms.ts'
 import { applyEventEdit, readEventForm, validateEventForm } from '../src/organizer/eventForm.ts'
 import { field, safeNextPath, slugify, type FormErrors, type FormState } from '../src/organizer/forms.ts'
+import { loadEventSales, salesCsv, salesCsvFileName, searchOrders } from '../src/organizer/sales.ts'
 import { checkInOrder, type CheckInOutcome } from '../src/orders/checkIn.ts'
 
 export const SESSION_COOKIE = 'tixly_session'
@@ -164,6 +166,19 @@ export function organizerRoutes({ events, organizers, orders, render, now = () =
     if (!event || event.organizerId !== organizer.id) return render(req, res, next)
     const checkIn = await checkInOrder(field(req.body ?? {}, 'code'), event.id, { orders, now })
     await render(req, res, next, { checkIn })
+  })
+
+  // The Sales page's orders table as a file: the orders matching ?q= (all without it), like the table shows them.
+  router.get('/organizer/events/:id/sales.csv', requireOrganizer, async (req, res, next) => {
+    const sales = await loadEventSales({ events, orders }, String(req.params.id), currentOrganizer(res)!.id)
+    // Someone else's (or no) event: render the URL, which no page matches, so it answers 404 like the Sales page.
+    if (!sales) return render(req, res, next)
+    const query = typeof req.query.q === 'string' ? req.query.q : ''
+    res
+      .type('text/csv; charset=utf-8')
+      .set('Cache-Control', 'private, no-store')
+      .attachment(salesCsvFileName(sales.event.id))
+      .send(salesCsv(searchOrders(sales.report.orders, query), sales.event))
   })
 
   return router

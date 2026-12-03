@@ -29,6 +29,8 @@ CREATE TABLE IF NOT EXISTS orders (
   created_at TEXT NOT NULL,
   data TEXT NOT NULL
 );
+-- An event's Sales page lists its orders, newest first.
+CREATE INDEX IF NOT EXISTS orders_by_event ON orders (event_id, created_at);
 -- "My tickets" finds a buyer's orders by email, whatever its case.
 CREATE INDEX IF NOT EXISTS orders_by_buyer_email ON orders (lower(json_extract(data, '$.buyer.email')), created_at);
 -- At most one row per order: an order is checked in once.
