@@ -24,5 +24,9 @@ describe('OrganizerEventList', () => {
     )
     expect(screen.getByRole('link', { name: /^Sales\s*Gig$/ })).toHaveAttribute('href', '/organizer/events/gig-a1b2c3/sales')
     expect(screen.getByRole('link', { name: /^Check in\s*Gig$/ })).toHaveAttribute('href', '/organizer/events/gig-a1b2c3/check-in')
+    // Edit, Sales, Check in and View look like a matching set of buttons.
+    for (const name of [/^Edit\s*Gig$/, /^Sales\s*Gig$/, /^Check in\s*Gig$/, /^View\s*Gig$/]) {
+      expect(screen.getByRole('link', { name })).toHaveClass('button', 'button--secondary', 'button--small')
+    }
   })
 })

@@ -97,6 +97,13 @@ export function EventForm({ action, values, errors, timeZones, submitLabel, sold
           )}
         </Field>
         {errors.ticketTypes && <p className="field__error">{errors.ticketTypes}</p>}
+        {/* The column headings, once; each row's inputs keep their own (visually hidden) labels for screen readers. */}
+        <div className="ticket-editor__head" aria-hidden="true">
+          <span>Ticket name</span>
+          <span>Price</span>
+          <span hidden={seated}>How many</span>
+          <span />
+        </div>
         <ol className="ticket-editor">
           {rows.map((row, position) => {
             const nameError = row.errorIndex === null ? undefined : errors[`ticketTypes.${row.errorIndex}.name`]

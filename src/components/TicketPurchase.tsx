@@ -3,6 +3,7 @@ import type { Event, OrderLine, TicketType } from '../data/types'
 import {
   type BuyerErrors,
   countTickets,
+  MAX_TICKETS_PER_TYPE,
   maxSelectable,
   type PlaceOrderRequest,
   type PlaceOrderResult,
@@ -152,6 +153,7 @@ export function TicketPurchase({ event, placeOrder, onOrderPlaced }: TicketPurch
     <form className="checkout" onSubmit={goToPayment} noValidate>
       {seated ? (
         <>
+          <p className="seat-limit muted">Pick up to {MAX_SEATS_PER_ORDER} seats per order.</p>
           <SeatPicker
             seatMap={event.venue.seatMap!}
             ticketTypes={ticketTypes}
@@ -171,11 +173,18 @@ export function TicketPurchase({ event, placeOrder, onOrderPlaced }: TicketPurch
           {ticketTypes.map((t) => {
             const max = maxSelectable(t)
             const selectId = `${ids}-qty-${t.id}`
+            const leftId = `${ids}-left-${t.id}`
             return (
               <li key={t.id} className="ticket-row">
                 <span>
                   <label htmlFor={selectId}>{t.name}</label>
-                  {max > 0 && <span className="ticket-row__left muted">{t.available} left</span>}
+                  {max > 0 && (
+                    <span id={leftId} className="ticket-row__left muted">
+                      {t.available} left
+                      {/* Where fewer are left, "N left" already says where the list stops. */}
+                      {t.available > MAX_TICKETS_PER_TYPE && ` · max ${MAX_TICKETS_PER_TYPE} per order`}
+                    </span>
+                  )}
                 </span>
                 <span className="ticket-row__price">{formatPrice(t.priceCents, event.currency)}</span>
                 {max === 0 ? (
@@ -183,6 +192,7 @@ export function TicketPurchase({ event, placeOrder, onOrderPlaced }: TicketPurch
                 ) : (
                   <select
                     id={selectId}
+                    aria-describedby={leftId}
                     value={selection[t.id] ?? 0}
                     onChange={(e) => setQuantity(t.id, Number(e.target.value))}
                   >

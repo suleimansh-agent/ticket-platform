@@ -41,6 +41,11 @@ describe('TicketPurchase for a seated event', () => {
     expect(legend).toHaveTextContent('Regular €30.00')
   })
 
+  it('says up front how many seats one order can have', () => {
+    setup()
+    expect(screen.getByText('Pick up to 10 seats per order.')).toBeInTheDocument()
+  })
+
   it('tells free, picked and taken seats apart, not only by color', async () => {
     const { user } = setup()
     expect(seat('Stalls, row A, seat 1')).toHaveAccessibleName('Stalls, row A, seat 1, VIP, €80.00, free')
