@@ -37,6 +37,13 @@ export function slugify(text: string, fallback: string): string {
   return slug || fallback
 }
 
+/** IDs for a new event, in order of preference: its name's slug, then `slug-2`, `slug-3`, … */
+export function* eventIdCandidates(name: string): Generator<string> {
+  const slug = slugify(name, 'event')
+  yield slug
+  for (let n = 2; ; n++) yield `${slug}-${n}`
+}
+
 /** Where to go after signing in: a local path from ?next=, else the organizer dashboard (no open redirects). */
 export function safeNextPath(next: unknown): string {
   return typeof next === 'string' && /^\/(?![/\\])/.test(next) ? next : '/organizer'

@@ -30,6 +30,13 @@ export class InMemoryEventRepository implements EventRepository {
     this.events.set(event.id, structuredClone(event))
   }
 
+  // Synchronous between check and insert, so atomic in this store.
+  async createEvent(event: Event): Promise<boolean> {
+    if (this.events.has(event.id)) return false
+    this.events.set(event.id, structuredClone(event))
+    return true
+  }
+
   // Synchronous between read and write, like reserveTickets below.
   async updateEvent(id: string, update: (current: Event) => Event | null): Promise<Event | undefined> {
     const current = this.events.get(id)

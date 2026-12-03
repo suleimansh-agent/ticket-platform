@@ -36,6 +36,11 @@ export interface EventRepository {
   /** Insert or replace an event by id. */
   saveEvent(event: Event): Promise<void>
   /**
+   * Inserts the event only when no event has its id, atomically. Resolves to false, changing nothing,
+   * when the id is taken, so two events created at the same moment can never overwrite each other.
+   */
+  createEvent(event: Event): Promise<boolean>
+  /**
    * Reads the event, computes its new version with `update` and saves it, atomically: no ticket sale
    * can happen in between, so `update` can derive availability from the current counts. `update`
    * returns null to change nothing. Resolves to the saved event, or undefined when nothing was saved.
