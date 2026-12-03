@@ -87,7 +87,7 @@ const events = await getEventRepository().listEvents()
 ```
 
 - `src/data/EventRepository.ts`: the interface (`listEvents`, `getEvent`, `listEventsByOrganizer`, `saveEvent`,
-  `updateEvent`, `reserveTickets`, `releaseTickets`, `reserveSeats`, `releaseSeats`), all async.
+  `createEvent`, `updateEvent`, `reserveTickets`, `releaseTickets`, `reserveSeats`, `releaseSeats`), all async.
 - `src/data/OrderRepository.ts`: the interface for orders (`createOrder`, `getOrder`, `listOrdersByEmail`,
   `listOrdersByEvent`, `checkIn`).
 - `src/data/SqliteEventRepository.ts`, `SqliteOrderRepository.ts` and `OrganizerRepository.ts` (accounts and

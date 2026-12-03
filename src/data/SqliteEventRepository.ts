@@ -31,6 +31,13 @@ export class SqliteEventRepository implements EventRepository {
     this.write(event)
   }
 
+  async createEvent(event: Event): Promise<boolean> {
+    const { changes } = this.db
+      .prepare('INSERT INTO events (id, organizer_id, starts_at, data) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO NOTHING')
+      .run(event.id, event.organizerId ?? null, Date.parse(event.startsAt), JSON.stringify(event))
+    return changes === 1
+  }
+
   async updateEvent(id: string, update: (current: Event) => Event | null): Promise<Event | undefined> {
     return transaction(this.db, () => {
       const current = this.read(id)

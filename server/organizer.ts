@@ -2,7 +2,6 @@
 // sales CSV download.
 // Pages themselves are rendered by Vike; when a form has errors, the same page is rendered again
 // with `formState` so it shows the submitted values and messages.
-import { randomBytes } from 'node:crypto'
 import express, { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express'
 import { dummyPasswordHash, hashPassword, verifyPassword } from '../src/auth/password.ts'
 import type { EventRepository } from '../src/data/EventRepository.ts'
@@ -11,11 +10,14 @@ import type { OrganizerRepository } from '../src/data/OrganizerRepository.ts'
 import type { Organizer } from '../src/data/types.ts'
 import { readLoginForm, readSignupForm } from '../src/organizer/accountForms.ts'
 import { applyEventEdit, readEventForm, validateEventForm } from '../src/organizer/eventForm.ts'
-import { field, safeNextPath, slugify, type FormErrors, type FormState } from '../src/organizer/forms.ts'
+import { eventIdCandidates, field, safeNextPath, type FormErrors, type FormState } from '../src/organizer/forms.ts'
 import { loadEventSales, salesCsv, salesCsvFileName, searchOrders } from '../src/organizer/sales.ts'
 import { checkInOrder, type CheckInOutcome } from '../src/orders/checkIn.ts'
 
 export const SESSION_COOKIE = 'tixly_session'
+
+/** How many numbered URLs (`name`, `name-2`, …) to try for a new event before giving up. */
+const MAX_EVENT_ID_TRIES = 1000
 
 /** Renders the requested URL with Vike; `extra` is added to the page context. */
 export type RenderPage = (
@@ -129,13 +131,18 @@ export function organizerRoutes({ events, organizers, orders, render, now = () =
   router.post('/organizer/events/new', requireOrganizer, async (req, res, next) => {
     const organizer = currentOrganizer(res)!
     const values = readEventForm(req.body ?? {})
-    let id: string
-    do id = `${slugify(values.name, 'event')}-${randomBytes(3).toString('hex')}`
-    while (await events.getEvent(id))
-    const result = validateEventForm(values, { id, organizerId: organizer.id, now: now() })
+    const ids = eventIdCandidates(values.name)
+    const result = validateEventForm(values, { id: ids.next().value!, organizerId: organizer.id, now: now() })
     if (!result.ok) return render(req, res, next, { formState: { values, errors: result.errors } })
-    await events.saveEvent(result.event)
-    res.redirect(303, `/organizer?saved=${encodeURIComponent(result.event.id)}`)
+    // The URL is the name's slug, numbered only when taken. Insert-if-free, so a simultaneous event of the
+    // same name gets the next number instead of overwriting this one. The id never changes after this.
+    let event = result.event
+    for (let tries = 1; tries <= MAX_EVENT_ID_TRIES; tries++) {
+      if (await events.createEvent(event)) return res.redirect(303, `/organizer?saved=${encodeURIComponent(event.id)}`)
+      event = { ...event, id: ids.next().value! }
+    }
+    const errors = { form: 'This event could not be saved. Please try again with another name.' }
+    await render(req, res, next, { formState: { values, errors } })
   })
 
   router.post('/organizer/events/:id/edit', requireOrganizer, async (req, res, next) => {
