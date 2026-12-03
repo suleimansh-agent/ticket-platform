@@ -31,6 +31,9 @@ h1, h2 { line-height: 1.2; }
 .site-header nav a { color: var(--text); text-decoration: none; font-weight: 500; }
 .brand { font-weight: 800; font-size: 1.25rem; color: var(--text); text-decoration: none; letter-spacing: -0.02em; }
 .site-footer { border-top: 1px solid var(--border); padding-block: 1.5rem; color: var(--muted); font-size: 0.875rem; }
+.site-footer__inner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem 1rem; }
+.site-footer a { color: var(--muted); }
+.site-footer a:hover, .site-footer a:focus-visible { color: var(--text); }
 
 .hero h1 { font-size: 2rem; margin: 0 0 0.25rem; }
 .hero p { margin: 0 0 2rem; color: var(--muted); }
