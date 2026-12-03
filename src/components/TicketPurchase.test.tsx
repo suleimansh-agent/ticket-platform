@@ -46,8 +46,14 @@ describe('TicketPurchase', () => {
   it('lists ticket types with prices and how many are left', () => {
     setup()
     expect(screen.getByText('€25.00')).toBeInTheDocument()
-    expect(screen.getByText('100 left')).toBeInTheDocument()
+    expect(screen.getByText('100 left · max 10 per order')).toBeInTheDocument()
     expect(screen.getByText('3 left')).toBeInTheDocument()
+  })
+
+  it('tells the buyer about the per-order limit only where it cuts the list short', () => {
+    setup()
+    expect(screen.getByLabelText('Regular')).toHaveAccessibleDescription('100 left · max 10 per order')
+    expect(screen.getByLabelText('VIP')).toHaveAccessibleDescription('3 left')
   })
 
   it('offers at most what is left, capped at 10 per type', () => {

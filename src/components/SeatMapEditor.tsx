@@ -65,6 +65,14 @@ export function SeatMapEditor({ seated, onSeatedChange, blocks, errors, ticketTy
             <option key={name} value={name} />
           ))}
         </datalist>
+        {/* The column headings, once; each row's inputs keep their own (visually hidden) labels for screen readers. */}
+        <div className="ticket-editor__head seat-editor__head" aria-hidden="true">
+          <span>Section</span>
+          <span>Rows</span>
+          <span>Seats per row</span>
+          <span>Ticket type</span>
+          <span />
+        </div>
         <ol className="ticket-editor">
           {rows.map((row, position) => {
             const error = (field: string) => (row.errorIndex === null ? undefined : errors[`seatBlocks.${row.errorIndex}.${field}`])
