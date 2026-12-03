@@ -221,3 +221,34 @@ section.checkout { padding: 1.25rem; background: var(--surface); border: 1px sol
 @media (max-width: 560px) {
   .my-tickets__order-head { flex-direction: column; }
 }
+
+/* The organizer's Sales page */
+.sales .page-heading { align-items: flex-start; }
+.sales-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; margin: 0 0 2rem; }
+.sales-stat { padding: 1rem 1.25rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.sales-stat dt { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.sales-stat dd { margin: 0; }
+.sales-stat__value { margin-top: 0.25rem !important; font-size: 1.75rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.sales-stat__note { color: var(--muted); font-size: 0.875rem; }
+.sales__heading { font-size: 1.25rem; margin: 0 0 0.75rem; }
+.table-scroll { overflow-x: auto; margin-bottom: 2rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.table-scroll:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+.data-table th, .data-table td { padding: 0.625rem 1rem; text-align: left; vertical-align: top; }
+.data-table thead th { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); white-space: nowrap; border-bottom: 1px solid var(--border); }
+.data-table tbody tr + tr { border-top: 1px solid var(--border); }
+.data-table tbody th { font-weight: 600; }
+.data-table tfoot { border-top: 2px solid var(--border); font-weight: 700; }
+.data-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sales__toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1rem; margin-bottom: 0.75rem; }
+.sales__search { display: grid; gap: 0.25rem; flex: 1 1 18rem; max-width: 26rem; }
+.sales__search label { font-weight: 500; }
+.sales__search input { padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 8px; font: inherit; }
+.sales__count { margin: 0 0 0.75rem; color: var(--muted); }
+.sales__orders th, .sales__orders td { padding-inline: 0.75rem; }
+.sales__orders tbody th { min-width: 9rem; }
+.sales__orders td:nth-child(6), .sales__orders td:nth-child(7) { white-space: nowrap; }
+.sales__line { display: block; white-space: nowrap; }
+.sales__checked-in-at { display: block; color: var(--muted); font-size: 0.8125rem; }
+.sales__order-number { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; font-weight: 400; color: var(--muted); }
+.sales__checked-in { color: #1b6b3a; font-weight: 600; }

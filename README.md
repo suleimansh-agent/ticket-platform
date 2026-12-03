@@ -5,8 +5,8 @@ A ticketing platform: people buy tickets for events, organizers add their events
 So far: a home page listing events; an event page where people pick tickets (or, at a venue with numbered seats,
 their seats on a seat map) and buy them (with a fake payment step), ending on an order confirmation page; a My tickets
 page where buyers find their orders again by email, each with a ticket page showing a QR code; and an organizer area
-where organizers sign up, sign in, add and edit their own events, ticket types and seat maps, and check tickets in at
-the door.
+where organizers sign up, sign in, add and edit their own events, ticket types and seat maps, see each event's sales
+and check tickets in at the door.
 Everything is server-side rendered.
 
 ## Stack
@@ -57,16 +57,17 @@ pages/                    Vike file-based routes
     events/new/           /organizer/events/new         add an event
     events/@id/edit/      /organizer/events/:id/edit    edit one of your events
     events/@id/check-in/  /organizer/events/:id/check-in  check tickets in at the door
+    events/@id/sales/     /organizer/events/:id/sales     the event's sales and orders (CSV at .../sales.csv)
   _error/                 404 and error page
 server/
   index.ts                Node server (dev + production)
-  organizer.ts            Sessions and the organizer area's form POSTs (including check-in)
+  organizer.ts            Sessions, the organizer area's form POSTs (including check-in) and the sales CSV
   tickets.ts              The My tickets form POST
 src/
   auth/password.ts        Password hashing (scrypt)
   components/             Presentational React components (tested in isolation)
   data/                   Data layer (server only)
-  organizer/              Event and account forms: reading and validation, shared by server and forms
+  organizer/              Event and account forms (reading and validation) and sales reports, shared by server and pages
   orders/                 Placing orders, checking them in, their QR codes (server only)
   lib/checkout.ts         Checkout rules shared by browser and server (validation, totals, limits)
   lib/seats.ts            Seat map helpers shared by browser and server (labels, free seats, order lines, checks)
@@ -88,7 +89,7 @@ const events = await getEventRepository().listEvents()
 - `src/data/EventRepository.ts`: the interface (`listEvents`, `getEvent`, `listEventsByOrganizer`, `saveEvent`,
   `updateEvent`, `reserveTickets`, `releaseTickets`, `reserveSeats`, `releaseSeats`), all async.
 - `src/data/OrderRepository.ts`: the interface for orders (`createOrder`, `getOrder`, `listOrdersByEmail`,
-  `checkIn`).
+  `listOrdersByEvent`, `checkIn`).
 - `src/data/SqliteEventRepository.ts`, `SqliteOrderRepository.ts` and `OrganizerRepository.ts` (accounts and
   sessions): the stores, one SQLite file through Node's built-in `node:sqlite`. It lives at `data/tixly.db`
   (git-ignored; set `DATABASE_PATH` to move it), is created on first start, and a fresh one is seeded with
@@ -157,6 +158,25 @@ checked in (green, with the buyer's name and tickets), already used and when (re
 an order for another event, or not an order number; the field is empty and focused again for the next ticket. An order
 is checked in as a whole, once: check-ins have their own table (`check_ins`, the order id as primary key), so two doors
 scanning the same ticket at once let it in only once. The ticket page and My tickets show when an order was checked in.
+
+## Sales
+
+**Sales** (`/organizer/events/<id>/sales`, linked from the dashboard; only the event's organizer, everyone else gets
+the same 404 as for a missing event): tickets sold, revenue, tickets left and how many orders were checked in, in total
+and per ticket type, then every order, newest first: buyer name and email, order number, ticket types, quantity,
+total, when it was bought and whether (and when) it was checked in, in the venue's time.
+
+- **Sold and revenue** come from the orders (at the price each was bought for); **left** is each ticket type's
+  `available`. A ticket type no longer on the event still counts in the totals.
+- **Search** filters the orders by part of the buyer's name or email, ignoring case, as you type. Without JavaScript,
+  Enter loads the page with `?q=`.
+- **Download CSV** (`/organizer/events/<id>/sales.csv`, `?q=` for the search) gives the orders the table shows, one
+  row per order: comma-separated, UTF-8 with a byte order mark (so Excel reads accents), amounts in major units,
+  times as `YYYY-MM-DD HH:mm` in the venue's time zone. Cells starting with `=`, `+`, `-`, `@` get a leading `'` so
+  spreadsheet apps don't run a buyer's name as a formula. It is sent with `Cache-Control: private, no-store`.
+- The numbers are worked out in `src/organizer/sales.ts` (`salesReport`, `searchOrders`, `salesCsv`), from the
+  event's orders (`OrderRepository.listOrdersByEvent`). The page loads every order of the event at once, which is
+  fine for thousands of orders; much bigger events would need paging and counting in SQL.
 
 ## Organizer area
 

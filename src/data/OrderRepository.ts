@@ -15,6 +15,8 @@ export interface OrderRepository {
   getOrder(id: string): Promise<Order | undefined>
   /** The orders bought with this email (ignoring case), newest first. */
   listOrdersByEmail(email: string): Promise<Order[]>
+  /** The orders of one event, newest first, each with its `checkedInAt` once checked in. */
+  listOrdersByEvent(eventId: string): Promise<Order[]>
   /**
    * Marks an order of event `eventId` as checked in at `at`, unless it already is. Atomic: of two check-ins of the
    * same order at once, one gets `checked-in` and the other `already-checked-in`, with the first one's time.
