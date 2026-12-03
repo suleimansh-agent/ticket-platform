@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { usePageContext } from 'vike-react/usePageContext'
+import { SiteFooter } from '../src/components/SiteFooter'
 import '../src/styles.css'
 
 export default function Layout({ children }: { children: ReactNode }) {
@@ -29,9 +30,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main className="container">{children}</main>
-      <footer className="site-footer">
-        <div className="container">Tixly: tickets for concerts, conferences and more.</div>
-      </footer>
+      <SiteFooter />
     </>
   )
 }
