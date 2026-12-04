@@ -4,7 +4,7 @@
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { serve as serveTelefunc } from 'telefunc'
 import { createDevMiddleware, renderPage } from 'vike/server'
-import { getEventRepository, getOrderRepository, getOrganizerRepository } from '../src/data/index.ts'
+import { getDiscountRepository, getEventRepository, getOrderRepository, getOrganizerRepository } from '../src/data/index.ts'
 import { currentOrganizer, organizerRoutes, sessionMiddleware, type RenderPage } from './organizer.ts'
 import { ticketRoutes } from './tickets.ts'
 
@@ -53,7 +53,13 @@ const render: RenderPage = async (req, res, next, extra = {}) => {
 
 app.use(sessionMiddleware(getOrganizerRepository()))
 app.use(
-  organizerRoutes({ events: getEventRepository(), organizers: getOrganizerRepository(), orders: getOrderRepository(), render }),
+  organizerRoutes({
+    events: getEventRepository(),
+    organizers: getOrganizerRepository(),
+    orders: getOrderRepository(),
+    discounts: getDiscountRepository(),
+    render,
+  }),
 )
 app.use(ticketRoutes({ render }))
 

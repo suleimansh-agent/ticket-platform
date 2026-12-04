@@ -2,21 +2,26 @@
 // telefunctions and other server code (all run on the server), never from components.
 import type { DatabaseSync } from 'node:sqlite'
 import { openDatabase } from './database.ts'
+import type { DiscountRepository } from './DiscountRepository.ts'
 import type { EventRepository } from './EventRepository.ts'
 import { OrganizerRepository } from './OrganizerRepository.ts'
 import type { OrderRepository } from './OrderRepository.ts'
 import { sampleEvents } from './sampleEvents.ts'
+import { SqliteDiscountRepository } from './SqliteDiscountRepository.ts'
 import { SqliteEventRepository } from './SqliteEventRepository.ts'
 import { SqliteOrderRepository } from './SqliteOrderRepository.ts'
 
 export type { EventRepository, ReserveSeatsResult, ReserveTicketsResult, TicketQuantity } from './EventRepository.ts'
 export type { CheckInResult, OrderRepository } from './OrderRepository.ts'
+export type { DiscountRepository, RedeemDiscountResult } from './DiscountRepository.ts'
 export type { OrganizerRepository } from './OrganizerRepository.ts'
 export type {
   Buyer,
+  DiscountCode,
   Event,
   EventSummary,
   Order,
+  OrderDiscount,
   OrderLine,
   OrderSeat,
   Organizer,
@@ -38,6 +43,7 @@ interface DataLayer {
   events: SqliteEventRepository
   orders: SqliteOrderRepository
   organizers: OrganizerRepository
+  discounts: SqliteDiscountRepository
 }
 
 // The Express server (plain Node) and the +data hooks and telefunctions (loaded through Vite) each
@@ -50,7 +56,13 @@ function dataLayer(): DataLayer {
     const events = new SqliteEventRepository(db)
     // A fresh database starts with the sample events so the site isn't empty.
     events.seedIfEmpty(sampleEvents)
-    store.__tixlyData = { db, events, orders: new SqliteOrderRepository(db), organizers: new OrganizerRepository(db) }
+    store.__tixlyData = {
+      db,
+      events,
+      orders: new SqliteOrderRepository(db),
+      organizers: new OrganizerRepository(db),
+      discounts: new SqliteDiscountRepository(db),
+    }
   }
   return store.__tixlyData
 }
@@ -66,4 +78,8 @@ export function getOrderRepository(): OrderRepository {
 
 export function getOrganizerRepository(): OrganizerRepository {
   return dataLayer().organizers
+}
+
+export function getDiscountRepository(): DiscountRepository {
+  return dataLayer().discounts
 }

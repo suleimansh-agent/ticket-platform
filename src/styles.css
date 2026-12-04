@@ -263,3 +263,26 @@ section.checkout { padding: 1.25rem; background: var(--surface); border: 1px sol
 .sales__checked-in-at { display: block; color: var(--muted); font-size: 0.8125rem; }
 .sales__order-number { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; font-weight: 400; color: var(--muted); }
 .sales__checked-in { color: #1b6b3a; font-weight: 600; }
+.sales__discount-code { display: block; color: var(--muted); font-size: 0.8125rem; }
+.page-heading__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+/* Discount codes: the organizer's page and the checkout field */
+.discounts .page-heading { align-items: flex-start; }
+.discounts .notice { margin-bottom: 1.5rem; }
+.discounts__heading { font-size: 1.25rem; margin: 0 0 0.75rem; }
+.discounts__code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.discounts__status { font-weight: 600; }
+.discounts__status--active { color: #1b6b3a; }
+.discounts__status--expired, .discounts__status--used-up { color: var(--muted); }
+.discounts .empty { margin-bottom: 2rem; }
+.discount-field__row { display: flex; gap: 0.5rem; }
+.discount-field__row input { flex: 1; min-width: 0; text-transform: uppercase; }
+.discount-field__applied { margin: 0; }
+.checkout__discount { margin: 1rem 0 0; text-align: right; }
+.checkout__discount div { display: flex; justify-content: flex-end; gap: 0.5rem; }
+.checkout__discount dt::after { content: ':'; }
+.checkout__discount dd { margin: 0; }
+.checkout__discount + .checkout__total { margin-top: 0.25rem; }
+.order-lines__discount { color: #1b6b3a; }
+.discount-field { margin-top: 1rem; }
+.discounts .form { max-width: 28rem; }

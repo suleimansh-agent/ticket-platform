@@ -33,9 +33,14 @@ export function EventSales({ event, report, initialQuery = '' }: EventSalesProps
             <time dateTime={event.startsAt}>{formatEventDate(event.startsAt, event.timeZone)}</time> · {event.venueName}
           </p>
         </div>
-        <a className="button button--secondary" href={`${eventPath}/check-in`}>
-          Check in tickets
-        </a>
+        <div className="page-heading__actions">
+          <a className="button button--secondary" href={`${eventPath}/discounts`}>
+            Discount codes
+          </a>
+          <a className="button button--secondary" href={`${eventPath}/check-in`}>
+            Check in tickets
+          </a>
+        </div>
       </div>
 
       <dl className="sales-stats">
@@ -93,6 +98,15 @@ export function EventSales({ event, report, initialQuery = '' }: EventSalesProps
                 <td className="num">{t.left ?? <span className="muted">No longer sold</span>}</td>
               </tr>
             ))}
+            {totals.discountCents > 0 && (
+              <tr>
+                <th scope="row">Discount codes</th>
+                <td />
+                <td />
+                <td className="num">−{price(totals.discountCents)}</td>
+                <td />
+              </tr>
+            )}
           </tbody>
           <tfoot>
             <tr>
@@ -177,7 +191,10 @@ export function EventSales({ event, report, initialQuery = '' }: EventSalesProps
                         ))}
                       </td>
                       <td className="num">{order.quantity}</td>
-                      <td className="num">{price(order.totalCents)}</td>
+                      <td className="num">
+                        {price(order.totalCents)}
+                        {order.discountCode && <span className="sales__discount-code">with {order.discountCode}</span>}
+                      </td>
                       <td>
                         <time dateTime={order.createdAt}>{formatDateTime(order.createdAt, event.timeZone)}</time>
                       </td>

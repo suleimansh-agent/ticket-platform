@@ -3,7 +3,7 @@ import { TicketPurchase, type TicketPurchaseProps } from './TicketPurchase'
 
 export type EventDetailsProps = TicketPurchaseProps
 
-export function EventDetails({ event, placeOrder, onOrderPlaced }: EventDetailsProps) {
+export function EventDetails({ event, placeOrder, checkDiscount, onOrderPlaced }: EventDetailsProps) {
   return (
     <article className="event-details">
       <a className="back-link" href="/">
@@ -31,7 +31,13 @@ export function EventDetails({ event, placeOrder, onOrderPlaced }: EventDetailsP
       <section aria-labelledby="tickets-heading">
         <h2 id="tickets-heading">Tickets</h2>
         {/* Keyed by event so moving between event pages starts a fresh selection. */}
-        <TicketPurchase key={event.id} event={event} placeOrder={placeOrder} onOrderPlaced={onOrderPlaced} />
+        <TicketPurchase
+          key={event.id}
+          event={event}
+          placeOrder={placeOrder}
+          checkDiscount={checkDiscount}
+          onOrderPlaced={onOrderPlaced}
+        />
       </section>
     </article>
   )

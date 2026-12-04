@@ -116,9 +116,40 @@ export interface Order {
   event: Pick<Event, 'id' | 'name' | 'startsAt' | 'timeZone' | 'currency'> & { venue: VenueInfo }
   buyer: Buyer
   lines: OrderLine[]
+  /** The discount code used, if any, and what it took off. */
+  discount?: OrderDiscount
+  /** What the buyer paid: the lines' sum minus `discount`. */
   totalCents: number
   /** ISO 8601 date-time (UTC). */
   createdAt: string
   /** When the order's tickets were let in at the door (ISO 8601, UTC). Absent until then. */
   checkedInAt?: string
+}
+
+/** A discount code used on an order, as it was when the order was placed. */
+export interface OrderDiscount {
+  /** e.g. "EARLY20" */
+  code: string
+  percentOff: number
+  /** Taken off the lines' sum, in minor units. */
+  amountCents: number
+}
+
+/** A code an organizer made for one event, e.g. EARLY20: 20% off, for 50 orders, until a day they picked. */
+export interface DiscountCode {
+  eventId: string
+  /** Upper case, e.g. "EARLY20"; buyers may type it in any case. */
+  code: string
+  /** Whole percent taken off the order's total, 1 to 100. */
+  percentOff: number
+  /** How many orders may use it. */
+  maxUses: number
+  /** How many orders used it so far. */
+  uses: number
+  /** The last day it works, "YYYY-MM-DD", in the event's time zone as the organizer picked it. */
+  lastDay: string
+  /** When it stops working (ISO 8601, UTC): the end of `lastDay` at the venue. */
+  expiresAt: string
+  /** ISO 8601, UTC. */
+  createdAt: string
 }

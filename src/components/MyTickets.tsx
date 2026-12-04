@@ -66,7 +66,7 @@ function OrderSummary({ order }: { order: Order }) {
           Show ticket<span className="visually-hidden"> {order.id}</span>
         </a>
       </div>
-      <OrderLines lines={order.lines} currency={event.currency} totalLabel="Total" totalCents={order.totalCents} />
+      <OrderLines lines={order.lines} currency={event.currency} totalLabel="Total" totalCents={order.totalCents} discount={order.discount} />
       <p className="muted my-tickets__meta">
         Order <span className="order-number">{order.id}</span> · bought{' '}
         <time dateTime={order.createdAt}>{formatDate(order.createdAt, event.timeZone)}</time>

@@ -11,6 +11,7 @@ export interface TicketTypeSales {
   /** The current price; for a type no longer on the event, the price it was last sold at. */
   priceCents: number
   sold: number
+  /** At the ticket prices, before discount codes (those are in the totals' `discountCents`). */
   revenueCents: number
   /** Still for sale; null for a type that is no longer on the event. */
   left: number | null
@@ -24,7 +25,10 @@ export interface SalesOrder {
   lines: { ticketTypeId: string; name: string; quantity: number }[]
   /** Tickets in the order. */
   quantity: number
+  /** What the buyer paid, after any discount. */
   totalCents: number
+  /** The discount code used, or null. */
+  discountCode: string | null
   /** ISO 8601, UTC. */
   createdAt: string
   /** ISO 8601, UTC; null until checked in. */
@@ -35,7 +39,10 @@ export interface SalesReport {
   ticketTypes: TicketTypeSales[]
   totals: {
     sold: number
+    /** What buyers paid: the ticket types' revenue minus `discountCents`. */
     revenueCents: number
+    /** Taken off by discount codes. */
+    discountCents: number
     left: number
     orders: number
     checkedInOrders: number
@@ -72,6 +79,7 @@ export function salesReport(event: Pick<Event, 'ticketTypes'>, orders: readonly 
       lines: order.lines.map(({ ticketTypeId, name, quantity }) => ({ ticketTypeId, name, quantity })),
       quantity: order.lines.reduce((sum, line) => sum + line.quantity, 0),
       totalCents: order.totalCents,
+      discountCode: order.discount?.code ?? null,
       createdAt: order.createdAt,
       checkedInAt: order.checkedInAt ?? null,
     })
@@ -83,6 +91,7 @@ export function salesReport(event: Pick<Event, 'ticketTypes'>, orders: readonly 
     totals: {
       sold: ticketTypes.reduce((sum, t) => sum + t.sold, 0),
       revenueCents: rows.reduce((sum, row) => sum + row.totalCents, 0),
+      discountCents: orders.reduce((sum, order) => sum + (order.discount?.amountCents ?? 0), 0),
       left: ticketTypes.reduce((sum, t) => sum + (t.left ?? 0), 0),
       orders: rows.length,
       checkedInOrders: checkedIn.length,
@@ -117,6 +126,7 @@ export function salesCsv(orders: readonly SalesOrder[], { currency, timeZone }: 
     'Ticket types',
     'Quantity',
     `Total (${currency})`,
+    'Discount code',
     `Bought at (${timeZone})`,
     'Checked in',
     `Checked in at (${timeZone})`,
@@ -128,6 +138,7 @@ export function salesCsv(orders: readonly SalesOrder[], { currency, timeZone }: 
     describeLines(o.lines),
     String(o.quantity),
     (o.totalCents / 100).toFixed(2),
+    o.discountCode ?? '',
     localTime(o.createdAt),
     o.checkedInAt ? 'Yes' : 'No',
     o.checkedInAt ? localTime(o.checkedInAt) : '',

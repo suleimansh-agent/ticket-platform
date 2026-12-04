@@ -1,15 +1,20 @@
 // Server only: turns a checkout request into a stored order and takes the tickets or seats.
+import type { DiscountRepository } from '../data/DiscountRepository'
 import type { EventRepository, TicketQuantity } from '../data/EventRepository'
 import type { OrderRepository } from '../data/OrderRepository'
 import { venueInfo } from '../data/summary'
-import type { Event, Order, OrderLine } from '../data/types'
+import type { DiscountCode, Event, Order, OrderLine } from '../data/types'
 import { MAX_TICKETS_PER_TYPE, type PlaceOrderResult, validateBuyer } from '../lib/checkout'
+import { discountAmountCents, discountProblem, normalizeDiscountCode } from '../lib/discounts'
+import { MAX_TYPED_CODE_LENGTH } from './checkDiscount'
 import { indexSeats, MAX_SEATS_PER_ORDER, seatLabel, seatOrderLines } from '../lib/seats'
 import { generateOrderId } from './orderId'
 
 export interface PlaceOrderDeps {
   events: EventRepository
   orders: OrderRepository
+  /** Needed for orders with a discount code; without it, every code is refused. */
+  discounts?: DiscountRepository
   newOrderId?: () => string
   now?: () => Date
 }
@@ -19,17 +24,38 @@ export interface PlaceOrderDeps {
  * prices always come from the stored event, never from the request.
  */
 export async function placeOrder(input: unknown, deps: PlaceOrderDeps): Promise<PlaceOrderResult> {
-  const { events, orders, newOrderId = generateOrderId, now = () => new Date() } = deps
+  const { events, orders, discounts, newOrderId = generateOrderId, now = () => new Date() } = deps
 
   const parsed = parseRequest(input)
   if (!parsed.ok) return parsed
-  const { eventId, name, email } = parsed
+  const { eventId, name, email, discountCode } = parsed
 
-  const reserved = parsed.seats
-    ? await takeSeats(events, eventId, parsed.seats)
-    : await takeTickets(events, eventId, parsed.tickets)
-  if (!reserved.ok) return reserved
+  // The code's use is taken first (atomically, so it is never used more often than allowed) and given back if the
+  // order isn't placed after all.
+  let discount: DiscountCode | undefined
+  if (discountCode) {
+    const redeemed = discounts ? await discounts.redeem(eventId, discountCode, now()) : ({ ok: false, reason: 'not-found' } as const)
+    if (!redeemed.ok) return { ok: false, error: discountProblem(redeemed.reason), discountRejected: true }
+    discount = redeemed.discount
+  }
+  const giveBackCode = async () => {
+    if (discount) await discounts!.release(eventId, discount.code)
+  }
+
+  let reserved: Reserved
+  try {
+    reserved = parsed.seats ? await takeSeats(events, eventId, parsed.seats) : await takeTickets(events, eventId, parsed.tickets)
+  } catch (err) {
+    await giveBackCode()
+    throw err
+  }
+  if (!reserved.ok) {
+    await giveBackCode()
+    return reserved
+  }
   const { event, lines, giveBack } = reserved
+  const subtotalCents = lines.reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0)
+  const discountCents = discount ? discountAmountCents(subtotalCents, discount.percentOff) : 0
 
   const order: Order = {
     id: newOrderId(),
@@ -43,7 +69,8 @@ export async function placeOrder(input: unknown, deps: PlaceOrderDeps): Promise<
     },
     buyer: { name, email },
     lines,
-    totalCents: lines.reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0),
+    ...(discount && { discount: { code: discount.code, percentOff: discount.percentOff, amountCents: discountCents } }),
+    totalCents: subtotalCents - discountCents,
     createdAt: now().toISOString(),
   }
 
@@ -51,6 +78,7 @@ export async function placeOrder(input: unknown, deps: PlaceOrderDeps): Promise<
     await orders.createOrder(order)
   } catch (err) {
     await giveBack()
+    await giveBackCode()
     throw err
   }
   return { ok: true, orderId: order.id }
@@ -125,7 +153,7 @@ async function takeSeats(events: EventRepository, eventId: string, seatIds: stri
 const EVENT_NOT_FOUND = 'This event does not exist.'
 
 type ParsedRequest =
-  | ({ ok: true; eventId: string; name: string; email: string } & (
+  | ({ ok: true; eventId: string; name: string; email: string; discountCode?: string } & (
       | { tickets: TicketQuantity[]; seats?: undefined }
       | { seats: string[]; tickets?: undefined }
     ))
@@ -134,8 +162,11 @@ type ParsedRequest =
 function parseRequest(input: unknown): ParsedRequest {
   const invalid = { ok: false, error: 'The order request is invalid.' } as const
   if (!isRecord(input)) return invalid
-  const { eventId, name, email, tickets, seats } = input
+  const { eventId, name, email, tickets, seats, discountCode } = input
   if (typeof eventId !== 'string' || typeof name !== 'string' || typeof email !== 'string') return invalid
+  if (discountCode !== undefined && (typeof discountCode !== 'string' || discountCode.length > MAX_TYPED_CODE_LENGTH)) {
+    return invalid
+  }
   // Exactly one of the two: quantities for events without a seat map, seats for seated events.
   if ((tickets === undefined) === (seats === undefined)) return invalid
   if (tickets !== undefined && !isRecord(tickets)) return invalid
@@ -144,7 +175,8 @@ function parseRequest(input: unknown): ParsedRequest {
   const buyerErrors = validateBuyer({ name, email })
   const buyerError = buyerErrors.name ?? buyerErrors.email
   if (buyerError) return { ok: false, error: buyerError }
-  const buyer = { eventId, name: name.trim(), email: email.trim() }
+  const code = discountCode === undefined ? '' : normalizeDiscountCode(discountCode)
+  const buyer = { eventId, name: name.trim(), email: email.trim(), ...(code && { discountCode: code }) }
 
   if (isSeatList(seats)) {
     if (new Set(seats).size !== seats.length) return invalid

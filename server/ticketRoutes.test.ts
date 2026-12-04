@@ -3,6 +3,7 @@
 import type { AddressInfo } from 'node:net'
 import express from 'express'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { InMemoryDiscountRepository } from '../src/data/InMemoryDiscountRepository.ts'
 import { InMemoryEventRepository } from '../src/data/InMemoryEventRepository.ts'
 import { InMemoryOrderRepository } from '../src/data/InMemoryOrderRepository.ts'
 import type { OrganizerRepository } from '../src/data/OrganizerRepository.ts'
@@ -35,7 +36,7 @@ beforeAll(async () => {
   })
   let time = 0
   const now = () => new Date(Date.UTC(2027, 0, 1, 17, 30, time++))
-  app.use(organizerRoutes({ events, organizers: {} as OrganizerRepository, orders, render, now }))
+  app.use(organizerRoutes({ events, organizers: {} as OrganizerRepository, orders, discounts: new InMemoryDiscountRepository(), render, now }))
   app.use(ticketRoutes({ render }))
   const server = app.listen(0, '127.0.0.1')
   await new Promise((resolve) => server.once('listening', resolve))

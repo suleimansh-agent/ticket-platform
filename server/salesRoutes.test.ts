@@ -3,6 +3,7 @@
 import type { AddressInfo } from 'node:net'
 import express from 'express'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { InMemoryDiscountRepository } from '../src/data/InMemoryDiscountRepository.ts'
 import { InMemoryEventRepository } from '../src/data/InMemoryEventRepository.ts'
 import { InMemoryOrderRepository } from '../src/data/InMemoryOrderRepository.ts'
 import type { OrganizerRepository } from '../src/data/OrganizerRepository.ts'
@@ -39,7 +40,7 @@ beforeAll(async () => {
     res.locals.organizer = [owner, other].find((o) => o.id === req.get('x-organizer')) ?? null
     next()
   })
-  app.use(organizerRoutes({ events, organizers: {} as OrganizerRepository, orders, render }))
+  app.use(organizerRoutes({ events, organizers: {} as OrganizerRepository, orders, discounts: new InMemoryDiscountRepository(), render }))
   const server = app.listen(0, '127.0.0.1')
   await new Promise((resolve) => server.once('listening', resolve))
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
@@ -61,9 +62,9 @@ describe('GET /organizer/events/:id/sales.csv', () => {
     expect(res.headers.get('cache-control')).toBe('private, no-store')
     // fetch's text() drops the byte order mark.
     expect((await res.text()).split('\r\n')).toEqual([
-      'Order number,Buyer name,Email,Ticket types,Quantity,Total (EUR),Bought at (Europe/Vienna),Checked in,Checked in at (Europe/Vienna)',
-      'TX-BBBB2222,Alan Turing,alan@example.com,"2 × Regular, 1 × VIP",3,747.00,2026-12-03 09:00,No,',
-      'TX-AAAA2222,Ada Lovelace,ada@example.com,"2 × Regular, 1 × VIP",3,747.00,2026-12-02 13:00,Yes,2027-01-01 18:42',
+      'Order number,Buyer name,Email,Ticket types,Quantity,Total (EUR),Discount code,Bought at (Europe/Vienna),Checked in,Checked in at (Europe/Vienna)',
+      'TX-BBBB2222,Alan Turing,alan@example.com,"2 × Regular, 1 × VIP",3,747.00,,2026-12-03 09:00,No,',
+      'TX-AAAA2222,Ada Lovelace,ada@example.com,"2 × Regular, 1 × VIP",3,747.00,,2026-12-02 13:00,Yes,2027-01-01 18:42',
       '',
     ])
   })

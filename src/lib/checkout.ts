@@ -18,6 +18,8 @@ export interface PlaceOrderRequest {
   tickets?: TicketSelection
   /** Seat ids, for events with a seat map. */
   seats?: string[]
+  /** A discount code the buyer typed, in any case; it takes its percent off the whole order. */
+  discountCode?: string
 }
 
 export type PlaceOrderResult =
@@ -29,6 +31,8 @@ export type PlaceOrderResult =
       ticketTypes?: TicketType[]
       /** For a seated event: every seat now taken, e.g. after someone else bought a picked seat. */
       takenSeatIds?: string[]
+      /** The discount code no longer works (expired or used up meanwhile): nothing was bought. */
+      discountRejected?: true
     }
 
 export interface BuyerErrors {
