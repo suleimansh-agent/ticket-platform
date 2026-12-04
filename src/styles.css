@@ -254,6 +254,7 @@ section.checkout { padding: 1.25rem; background: var(--surface); border: 1px sol
 .sales__search { display: grid; gap: 0.25rem; flex: 1 1 18rem; max-width: 26rem; }
 .sales__search label { font-weight: 500; }
 .sales__search input { padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 8px; font: inherit; }
+.sales__downloads { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .sales__count { margin: 0 0 0.75rem; color: var(--muted); }
 .sales__orders th, .sales__orders td { padding-inline: 0.75rem; }
 .sales__orders tbody th { min-width: 9rem; }

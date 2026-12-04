@@ -98,11 +98,11 @@ pages/                    Vike file-based routes
     events/new/           /organizer/events/new         add an event
     events/@id/edit/      /organizer/events/:id/edit    edit one of your events
     events/@id/check-in/  /organizer/events/:id/check-in  check tickets in at the door
-    events/@id/sales/     /organizer/events/:id/sales     the event's sales and orders (CSV at .../sales.csv)
+    events/@id/sales/     /organizer/events/:id/sales     the event's sales and orders (CSVs at .../sales.csv, .../attendees.csv)
   _error/                 404 and error page
 server/
   index.ts                Node server (dev + production)
-  organizer.ts            Sessions, the organizer area's form POSTs (including check-in) and the sales CSV
+  organizer.ts            Sessions, the organizer area's form POSTs (including check-in) and the sales and attendees CSVs
   tickets.ts              The My tickets form POST
 src/
   auth/password.ts        Password hashing (scrypt)
@@ -211,10 +211,15 @@ total, when it was bought and whether (and when) it was checked in, in the venue
   `available`. A ticket type no longer on the event still counts in the totals.
 - **Search** filters the orders by part of the buyer's name or email, ignoring case, as you type. Without JavaScript,
   Enter loads the page with `?q=`.
-- **Download CSV** (`/organizer/events/<id>/sales.csv`, `?q=` for the search) gives the orders the table shows, one
-  row per order: comma-separated, UTF-8 with a byte order mark (so Excel reads accents), amounts in major units,
+- **Download orders (CSV)** (`/organizer/events/<id>/sales.csv`, `?q=` for the search) gives the orders the table
+  shows, one row per order: comma-separated, UTF-8 with a byte order mark (so Excel reads accents), amounts in major units,
   times as `YYYY-MM-DD HH:mm` in the venue's time zone. Cells starting with `=`, `+`, `-`, `@` get a leading `'` so
   spreadsheet apps don't run a buyer's name as a formula. It is sent with `Cache-Control: private, no-store`.
+- **Download attendees (CSV)** (`/organizer/events/<id>/attendees.csv`, `?q=` for the search) gives one row per
+  ticket of those orders: buyer name, email, ticket type, seat (only for an event with a seat map), order date,
+  checked in (Yes/No; an order is checked in as a whole, so all its tickets say the same) and order number. Same
+  file format, `Cache-Control` and access rule (only the event's organizer) as the orders CSV; built in
+  `src/organizer/attendees.ts`.
 - The numbers are worked out in `src/organizer/sales.ts` (`salesReport`, `searchOrders`, `salesCsv`), from the
   event's orders (`OrderRepository.listOrdersByEvent`). The page loads every order of the event at once, which is
   fine for thousands of orders; much bigger events would need paging and counting in SQL.

@@ -132,7 +132,15 @@ export function salesCsv(orders: readonly SalesOrder[], { currency, timeZone }: 
     o.checkedInAt ? 'Yes' : 'No',
     o.checkedInAt ? localTime(o.checkedInAt) : '',
   ])
-  return '﻿' + [header, ...rows].map((cells) => cells.map(csvCell).join(',')).join('\r\n') + '\r\n'
+  return csvFile([header, ...rows])
+}
+
+/**
+ * Rows of cells as a CSV file (RFC 4180: comma-separated, CRLF line ends, quoted when needed), with a byte order mark
+ * so spreadsheet apps read it as UTF-8.
+ */
+export function csvFile(rows: readonly (readonly string[])[]): string {
+  return '﻿' + rows.map((cells) => cells.map(csvCell).join(',')).join('\r\n') + '\r\n'
 }
 
 function csvCell(value: string): string {
@@ -155,7 +163,13 @@ export async function loadEventSales(
   eventId: string,
   organizerId: string,
 ): Promise<{ event: Event; report: SalesReport } | null> {
-  const event = await events.getEvent(eventId)
-  if (!event || event.organizerId !== organizerId) return null
+  const event = await ownEvent(events, eventId, organizerId)
+  if (!event) return null
   return { event, report: salesReport(event, await orders.listOrdersByEvent(event.id)) }
+}
+
+/** The event when `organizerId` organizes it; null when it doesn't exist or belongs to someone else. */
+export async function ownEvent(events: EventRepository, eventId: string, organizerId: string): Promise<Event | null> {
+  const event = await events.getEvent(eventId)
+  return event && event.organizerId === organizerId ? event : null
 }

@@ -1,5 +1,5 @@
 // Organizer area: sessions, the form POSTs (sign up, sign in, sign out, create and edit events, check-in) and the
-// sales CSV download.
+// sales and attendees CSV downloads.
 // Pages themselves are rendered by Vike; when a form has errors, the same page is rendered again
 // with `formState` so it shows the submitted values and messages.
 import express, { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express'
@@ -11,6 +11,7 @@ import type { Organizer } from '../src/data/types.ts'
 import { readLoginForm, readSignupForm } from '../src/organizer/accountForms.ts'
 import { applyEventEdit, readEventForm, validateEventForm } from '../src/organizer/eventForm.ts'
 import { eventIdCandidates, field, safeNextPath, type FormErrors, type FormState } from '../src/organizer/forms.ts'
+import { attendeesCsv, attendeesCsvFileName, loadEventAttendees } from '../src/organizer/attendees.ts'
 import { loadEventSales, salesCsv, salesCsvFileName, searchOrders } from '../src/organizer/sales.ts'
 import { checkInOrder, type CheckInOutcome } from '../src/orders/checkIn.ts'
 
@@ -186,6 +187,19 @@ export function organizerRoutes({ events, organizers, orders, render, now = () =
       .set('Cache-Control', 'private, no-store')
       .attachment(salesCsvFileName(sales.event.id))
       .send(salesCsv(searchOrders(sales.report.orders, query), sales.event))
+  })
+
+  // The Sales page's attendee list: one row per ticket of the orders matching ?q= (all without it).
+  router.get('/organizer/events/:id/attendees.csv', requireOrganizer, async (req, res, next) => {
+    const query = typeof req.query.q === 'string' ? req.query.q : ''
+    const list = await loadEventAttendees({ events, orders }, String(req.params.id), currentOrganizer(res)!.id, query)
+    // Someone else's (or no) event: answered 404 like the Sales page, as for sales.csv.
+    if (!list) return render(req, res, next)
+    res
+      .type('text/csv; charset=utf-8')
+      .set('Cache-Control', 'private, no-store')
+      .attachment(attendeesCsvFileName(list.event.id))
+      .send(attendeesCsv(list.attendees, { timeZone: list.event.timeZone, seated: Boolean(list.event.venue.seatMap) }))
   })
 
   return router
