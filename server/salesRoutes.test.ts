@@ -1,5 +1,5 @@
 // @vitest-environment node
-// The Sales page's CSV download, with a stand-in for Vike's rendering.
+// The Sales page's CSV downloads (orders and attendees), with a stand-in for Vike's rendering.
 import type { AddressInfo } from 'node:net'
 import express from 'express'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -7,7 +7,7 @@ import { InMemoryEventRepository } from '../src/data/InMemoryEventRepository.ts'
 import { InMemoryOrderRepository } from '../src/data/InMemoryOrderRepository.ts'
 import type { OrganizerRepository } from '../src/data/OrganizerRepository.ts'
 import type { Organizer } from '../src/data/types.ts'
-import { plainOrder } from '../src/test/orders.ts'
+import { plainOrder, seatedOrder } from '../src/test/orders.ts'
 import { seatedEvent } from '../src/test/seatedEvent.ts'
 import { organizerRoutes, type RenderPage } from './organizer.ts'
 
@@ -26,6 +26,7 @@ beforeAll(async () => {
     plainOrder({ id: 'TX-BBBB2222', event: recital, buyer: { name: 'Alan Turing', email: 'alan@example.com' }, createdAt: '2026-12-03T08:00:00.000Z' }),
   )
   await orders.createOrder(plainOrder({ id: 'TX-CCCC2222' })) // another event's
+  await orders.createOrder(seatedOrder({ id: 'TX-DDDD2222' })) // another event's
   await orders.checkIn('TX-AAAA2222', 'recital', new Date('2027-01-01T17:42:00.000Z'))
 
   // Answers with what the page would have been rendered with.
@@ -84,5 +85,44 @@ describe('GET /organizer/events/:id/sales.csv', () => {
     const res = await get('/organizer/events/recital/sales.csv')
     expect(res.status).toBe(303)
     expect(res.headers.get('location')).toBe('/organizer/login?next=%2Forganizer%2Fevents%2Frecital%2Fsales.csv')
+  })
+})
+
+describe('GET /organizer/events/:id/attendees.csv', () => {
+  it("downloads one row per ticket of the event's orders for its organizer, with seats for a seated event", async () => {
+    const res = await get('/organizer/events/recital/attendees.csv', owner)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toBe('text/csv; charset=utf-8')
+    expect(res.headers.get('content-disposition')).toBe('attachment; filename=recital-attendees.csv')
+    expect(res.headers.get('cache-control')).toBe('private, no-store')
+    expect((await res.text()).split('\r\n')).toEqual([
+      'Buyer name,Email,Ticket type,Seat,Order date (Europe/Vienna),Checked in,Order number',
+      'Alan Turing,alan@example.com,Regular,,2026-12-03 09:00,No,TX-BBBB2222',
+      'Alan Turing,alan@example.com,Regular,,2026-12-03 09:00,No,TX-BBBB2222',
+      'Alan Turing,alan@example.com,VIP,,2026-12-03 09:00,No,TX-BBBB2222',
+      'Ada Lovelace,ada@example.com,Regular,,2026-12-02 13:00,Yes,TX-AAAA2222',
+      'Ada Lovelace,ada@example.com,Regular,,2026-12-02 13:00,Yes,TX-AAAA2222',
+      'Ada Lovelace,ada@example.com,VIP,,2026-12-02 13:00,Yes,TX-AAAA2222',
+      '',
+    ])
+  })
+
+  it('downloads only the tickets of orders matching the search', async () => {
+    const text = await (await get('/organizer/events/recital/attendees.csv?q=ada%40', owner)).text()
+    expect(text.split('\r\n').slice(1, -1).map((line) => line.split(',').at(-1))).toEqual(['TX-AAAA2222', 'TX-AAAA2222', 'TX-AAAA2222'])
+  })
+
+  it("answers another organizer's event and a missing one like a missing page", async () => {
+    for (const path of ['/organizer/events/recital/attendees.csv', '/organizer/events/nope/attendees.csv']) {
+      const res = await get(path, path.includes('nope') ? owner : other)
+      expect(res.status).toBe(404)
+      expect(await res.json()).toEqual({ rendered: path })
+    }
+  })
+
+  it('sends signed-out visitors to the sign-in page', async () => {
+    const res = await get('/organizer/events/recital/attendees.csv')
+    expect(res.status).toBe(303)
+    expect(res.headers.get('location')).toBe('/organizer/login?next=%2Forganizer%2Fevents%2Frecital%2Fattendees.csv')
   })
 })

@@ -18,7 +18,8 @@ export function EventSales({ event, report, initialQuery = '' }: EventSalesProps
   const price = (cents: number) => formatPrice(cents, event.currency)
   const shown = searchOrders(report.orders, query)
   const eventPath = `/organizer/events/${encodeURIComponent(event.id)}`
-  const csvHref = `${eventPath}/sales.csv${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ''}`
+  // The downloads follow the search, like the table.
+  const search = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ''
 
   return (
     <section className="sales">
@@ -127,9 +128,14 @@ export function EventSales({ event, report, initialQuery = '' }: EventSalesProps
                 spellCheck={false}
               />
             </form>
-            <a className="button button--secondary" href={csvHref} download>
-              Download CSV
-            </a>
+            <div className="sales__downloads">
+              <a className="button button--secondary" href={`${eventPath}/sales.csv${search}`} download>
+                Download orders (CSV)
+              </a>
+              <a className="button button--secondary" href={`${eventPath}/attendees.csv${search}`} download>
+                Download attendees (CSV)
+              </a>
+            </div>
           </div>
           <p className="sales__count" role="status">
             {query.trim()

@@ -91,12 +91,15 @@ describe('EventSales', () => {
     ])
   })
 
-  it('filters the orders by name or email as you type, and the CSV link follows', async () => {
+  it('filters the orders by name or email as you type, and the CSV links follow', async () => {
     const user = userEvent.setup()
     render(<EventSales event={event} report={report} />)
-    const csv = screen.getByRole('link', { name: 'Download CSV' })
+    const csv = screen.getByRole('link', { name: 'Download orders (CSV)' })
     expect(csv).toHaveAttribute('href', '/organizer/events/gig-a1b2c3/sales.csv')
     expect(csv).toHaveAttribute('download')
+    const attendeesCsv = screen.getByRole('link', { name: 'Download attendees (CSV)' })
+    expect(attendeesCsv).toHaveAttribute('href', '/organizer/events/gig-a1b2c3/attendees.csv')
+    expect(attendeesCsv).toHaveAttribute('download')
     expect(screen.getByRole('status')).toHaveTextContent('2 orders')
 
     const search = screen.getByRole('searchbox', { name: 'Search by name or email' })
@@ -105,6 +108,7 @@ describe('EventSales', () => {
     expect(screen.getByText('Alan Turing')).toBeInTheDocument()
     expect(screen.queryByText('Ada Lovelace')).not.toBeInTheDocument()
     expect(csv).toHaveAttribute('href', '/organizer/events/gig-a1b2c3/sales.csv?q=BLETCHLEY')
+    expect(attendeesCsv).toHaveAttribute('href', '/organizer/events/gig-a1b2c3/attendees.csv?q=BLETCHLEY')
 
     await user.clear(search)
     await user.type(search, 'ada lovelace')
@@ -131,7 +135,7 @@ describe('EventSales', () => {
     render(<EventSales event={event} report={salesReport({ ticketTypes: ticketTypes.map((t) => ({ ...t, available: 0 })) }, [])} />)
     expect(screen.getByText('No orders yet.')).toBeInTheDocument()
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Download CSV' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^Download/ })).not.toBeInTheDocument()
     expect(stat('Tickets left')).toHaveTextContent('0Sold out')
   })
 })
