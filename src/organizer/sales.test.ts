@@ -43,6 +43,7 @@ describe('salesReport', () => {
     expect(report.totals).toEqual({
       sold: 7,
       revenueCents: 169300,
+      discountCents: 0,
       left: 40,
       orders: 3,
       checkedInOrders: 1,
@@ -63,6 +64,7 @@ describe('salesReport', () => {
       ],
       quantity: 3,
       totalCents: 74700,
+      discountCode: null,
       createdAt: '2026-12-02T12:00:00.000Z',
       checkedInAt: '2027-03-18T08:45:00.000Z',
     })
@@ -110,10 +112,10 @@ describe('salesCsv', () => {
     const csv = salesCsv(salesReport(event, orders).orders, where)
     expect(csv.startsWith('﻿')).toBe(true)
     expect(csv.slice(1).split('\r\n')).toEqual([
-      'Order number,Buyer name,Email,Ticket types,Quantity,Total (GBP),Bought at (Europe/London),Checked in,Checked in at (Europe/London)',
-      'TX-CCCC3333,Grace Hopper,grace@navy.example,3 × Regular,3,597.00,2026-12-03 09:00,No,',
-      'TX-AAAA2222,Ada Lovelace,ada@example.com,"2 × Regular, 1 × VIP",3,747.00,2026-12-02 12:00,Yes,2027-03-18 08:45',
-      'TX-BBBB2222,Alan Turing,alan@example.com,1 × VIP,1,349.00,2026-12-01 09:00,No,',
+      'Order number,Buyer name,Email,Ticket types,Quantity,Total (GBP),Discount code,Bought at (Europe/London),Checked in,Checked in at (Europe/London)',
+      'TX-CCCC3333,Grace Hopper,grace@navy.example,3 × Regular,3,597.00,,2026-12-03 09:00,No,',
+      'TX-AAAA2222,Ada Lovelace,ada@example.com,"2 × Regular, 1 × VIP",3,747.00,,2026-12-02 12:00,Yes,2027-03-18 08:45',
+      'TX-BBBB2222,Alan Turing,alan@example.com,1 × VIP,1,349.00,,2026-12-01 09:00,No,',
       '',
     ])
   })
@@ -125,7 +127,7 @@ describe('salesCsv', () => {
     ]).orders
     const lines = salesCsv(rows, where).slice(1).split('\r\n')
     expect(lines[1]).toBe(
-      'TX-AAAA2222,"Lovelace, ""Ada""\nCountess","\'=HYPERLINK(""http://evil.example"")","2 × Regular, 1 × VIP",3,747.00,2026-12-02 12:00,No,',
+      'TX-AAAA2222,"Lovelace, ""Ada""\nCountess","\'=HYPERLINK(""http://evil.example"")","2 × Regular, 1 × VIP",3,747.00,,2026-12-02 12:00,No,',
     )
     expect(lines[2]).toMatch(/^TX-AAAA3333,'@SUM\(A1\),'\+1@example\.com,/)
   })

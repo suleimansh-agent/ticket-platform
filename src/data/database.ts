@@ -38,6 +38,19 @@ CREATE TABLE IF NOT EXISTS check_ins (
   order_id TEXT PRIMARY KEY REFERENCES orders(id),
   checked_in_at TEXT NOT NULL
 );
+-- An event's discount codes. uses goes up when an order takes the code (never past max_uses) and back down when that
+-- order could not be placed. expires_at is in milliseconds since 1970 (UTC): the end of last_day at the venue.
+CREATE TABLE IF NOT EXISTS discount_codes (
+  event_id TEXT NOT NULL,
+  code TEXT NOT NULL,
+  percent_off INTEGER NOT NULL,
+  max_uses INTEGER NOT NULL,
+  uses INTEGER NOT NULL DEFAULT 0,
+  last_day TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (event_id, code)
+);
 `
 
 /** Opens (and creates if needed) the database at `path`, or an in-memory one for ":memory:". */

@@ -5,8 +5,8 @@ A ticketing platform: people buy tickets for events, organizers add their events
 So far: a home page listing events; an event page where people pick tickets (or, at a venue with numbered seats,
 their seats on a seat map) and buy them (with a fake payment step), ending on an order confirmation page; a My tickets
 page where buyers find their orders again by email, each with a ticket page showing a QR code; and an organizer area
-where organizers sign up, sign in, add and edit their own events, ticket types and seat maps, see each event's sales
-and check tickets in at the door.
+where organizers sign up, sign in, add and edit their own events, ticket types and seat maps, make discount codes,
+see each event's sales and check tickets in at the door.
 Everything is server-side rendered.
 
 ## Stack
@@ -14,7 +14,7 @@ Everything is server-side rendered.
 - [Vike](https://vike.dev) + [vike-react](https://vike.dev/vike-react): React 19 with server-side rendering,
   file-based routing and client-side navigation after the first load
 - A small [Express](https://expressjs.com) server (`server/index.ts`) that renders every request with Vike
-- [Telefunc](https://telefunc.com) for calls from the browser to server code (placing an order)
+- [Telefunc](https://telefunc.com) for calls from the browser to server code (placing an order, checking a discount code)
 - TypeScript, run directly by Node (≥ 24, no build step for the server)
 - [Vitest](https://vitest.dev) + Testing Library for tests
 - [pnpm](https://pnpm.io) as the package manager
@@ -65,7 +65,7 @@ The server listens on `PORT` (default `3000`) and `HOST` (default `0.0.0.0`).
 | `pages/`             | The pages: one folder per URL (Vike routing), each loading its data and rendering it   |
 | `server/`            | The Node/Express server, plus the form POSTs it handles (organizer area, My tickets)   |
 | `src/components/`    | React components the pages are built from                                              |
-| `src/data/`          | Storage: event, order and organizer repositories (SQLite, in-memory) and sample events |
+| `src/data/`          | Storage: event, order, organizer and discount code repositories (SQLite, in-memory)   |
 | `src/orders/`        | Placing orders, checking tickets in, QR codes                                          |
 | `src/organizer/`     | Organizer forms (reading and validating them) and sales reports                        |
 | `src/auth/`          | Password hashing                                                                       |
@@ -88,7 +88,7 @@ pages/                    Vike file-based routes
     +data.ts              Loads the page's data on the server
     +Page.tsx             Renders it
     +title.ts             Page title
-    Page.telefunc.ts      onPlaceOrder(): runs on the server, called from the page
+    Page.telefunc.ts      onPlaceOrder(), onCheckDiscount(): run on the server, called from the page
   orders/@id/             /orders/:id   order confirmation
   tickets/index/          /tickets      My tickets: a buyer's orders, found by email
   tickets/@id/            /tickets/:id  one order's ticket, with its QR code
@@ -99,18 +99,20 @@ pages/                    Vike file-based routes
     events/@id/edit/      /organizer/events/:id/edit    edit one of your events
     events/@id/check-in/  /organizer/events/:id/check-in  check tickets in at the door
     events/@id/sales/     /organizer/events/:id/sales     the event's sales and orders (CSVs at .../sales.csv, .../attendees.csv)
+    events/@id/discounts/ /organizer/events/:id/discounts the event's discount codes and how often each was used
   _error/                 404 and error page
 server/
   index.ts                Node server (dev + production)
-  organizer.ts            Sessions, the organizer area's form POSTs (including check-in) and the sales and attendees CSVs
+  organizer.ts            Sessions, the organizer area's form POSTs (including check-in and discount codes) and the sales and attendees CSVs
   tickets.ts              The My tickets form POST
 src/
   auth/password.ts        Password hashing (scrypt)
   components/             Presentational React components (tested in isolation)
   data/                   Data layer (server only)
-  organizer/              Event and account forms (reading and validation) and sales reports, shared by server and pages
-  orders/                 Placing orders, checking them in, their QR codes (server only)
+  organizer/              Event, discount code and account forms (reading and validation) and sales reports, shared by server and pages
+  orders/                 Placing orders, checking discount codes, checking orders in, their QR codes (server only)
   lib/checkout.ts         Checkout rules shared by browser and server (validation, totals, limits)
+  lib/discounts.ts        Discount code rules shared by browser and server (format, amount, expired or used up)
   lib/seats.ts            Seat map helpers shared by browser and server (labels, free seats, order lines, checks)
   lib/format.ts           Price and date formatting
   lib/time.ts             Venue wall-clock time <-> ISO date with offset
@@ -131,19 +133,22 @@ const events = await getEventRepository().listEvents()
   `createEvent`, `updateEvent`, `reserveTickets`, `releaseTickets`, `reserveSeats`, `releaseSeats`), all async.
 - `src/data/OrderRepository.ts`: the interface for orders (`createOrder`, `getOrder`, `listOrdersByEmail`,
   `listOrdersByEvent`, `checkIn`).
-- `src/data/SqliteEventRepository.ts`, `SqliteOrderRepository.ts` and `OrganizerRepository.ts` (accounts and
-  sessions): the stores, one SQLite file through Node's built-in `node:sqlite`. It lives at `data/tixly.db`
+- `src/data/DiscountRepository.ts`: the interface for discount codes (`listCodes`, `getCode`, `createCode`, `redeem`,
+  `release`).
+- `src/data/SqliteEventRepository.ts`, `SqliteOrderRepository.ts`, `SqliteDiscountRepository.ts` and
+  `OrganizerRepository.ts` (accounts and sessions): the stores, one SQLite file through Node's built-in `node:sqlite`. It lives at `data/tixly.db`
   (git-ignored; set `DATABASE_PATH` to move it), is created on first start, and a fresh one is seeded with
   `src/data/sampleEvents.ts`. Delete the file to start over.
-- `src/data/InMemoryEventRepository.ts` and `InMemoryOrderRepository.ts`: in-memory implementations, handy in tests.
-- `src/data/index.ts`: `getEventRepository()`, `getOrderRepository()` and `getOrganizerRepository()` pick the
-  implementations.
+- `src/data/InMemoryEventRepository.ts`, `InMemoryOrderRepository.ts` and `InMemoryDiscountRepository.ts`: in-memory
+  implementations, handy in tests.
+- `src/data/index.ts`: `getEventRepository()`, `getOrderRepository()`, `getOrganizerRepository()` and
+  `getDiscountRepository()` pick the implementations.
 
 To move to another database, write classes implementing these interfaces (e.g. `PostgresEventRepository`) and
 return them from `src/data/index.ts`. Nothing in `pages/` or `src/components/` needs to change. `reserveTickets`,
-`reserveSeats`, `updateEvent` and `checkIn` must stay atomic (one transaction; the SQLite store uses `BEGIN IMMEDIATE`), so the
-last ticket or a seat is never sold twice, an organizer's edit never loses a sale made while the form was open, and a
-ticket is never let in twice.
+`reserveSeats`, `updateEvent`, `checkIn` and `redeem` must stay atomic (one transaction; the SQLite store uses `BEGIN IMMEDIATE`), so the
+last ticket or a seat is never sold twice, an organizer's edit never loses a sale made while the form was open, a
+ticket is never let in twice, and a discount code is never used more often than allowed.
 
 Only import `src/data` (except its types) from `+data` hooks or other server code, never from components, so
 storage code is not shipped to the browser.
@@ -223,6 +228,34 @@ total, when it was bought and whether (and when) it was checked in, in the venue
 - The numbers are worked out in `src/organizer/sales.ts` (`salesReport`, `searchOrders`, `salesCsv`), from the
   event's orders (`OrderRepository.listOrdersByEvent`). The page loads every order of the event at once, which is
   fine for thousands of orders; much bigger events would need paging and counting in SQL.
+
+## Discount codes
+
+**Discount codes** (`/organizer/events/<id>/discounts`, linked from the dashboard ("Discounts") and the Sales page;
+only the event's organizer): every code of the event with its percent off, how many times it was used out of how many
+("12 of 50"), its last day and whether it is Active, Expired or Used up; below, a form for a new code:
+
+- **Code**: 3 to 32 letters, digits, `-` or `_` (e.g. `EARLY20`), stored in upper case; buyers type it in any case.
+  Unique per event.
+- **Percent off**: a whole number from 1 to 100, taken off the whole order (rounded to the cent).
+- **How many times it can be used**: each order using the code counts once.
+- **Last day**: the code works until the end of that day in the event's time zone (stored as `expiresAt` when the code
+  is made, so moving the event to another time zone later doesn't move it).
+
+At checkout, an event with at least one working code shows a **Discount code** field. "Apply" (or Enter) asks the
+server (`onCheckDiscount`, without using the code up) and shows the subtotal, the discount and the new total; a code
+typed but not applied is applied when the buyer continues, so the payment step always shows what will be paid. When
+the order is placed, `placeOrder` takes one use of the code atomically (`DiscountRepository.redeem`) before taking the
+tickets, and gives it back if the tickets or the order fail. If the code ran out or expired in between, nothing is
+bought and the buyer is sent back with the total without it.
+
+The order keeps the code, its percent and the amount taken off (`order.discount`); `totalCents` is what was paid. The
+confirmation, ticket page and My tickets show the discount line. On the Sales page, ticket types count revenue at their
+prices, a "Discount codes" row takes off what codes took, and the total revenue is what buyers paid; the orders table
+and the orders CSV ("Discount code" column) name the code each order used.
+
+Not built yet: editing, pausing or deleting a code, codes for some ticket types only, fixed-amount discounts, and
+rate limiting of code checks (anyone can try codes at checkout, as with sign-in).
 
 ## Organizer area
 

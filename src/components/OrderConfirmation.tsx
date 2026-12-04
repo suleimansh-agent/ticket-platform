@@ -20,7 +20,7 @@ export function OrderConfirmation({ order }: { order: Order }) {
           <time dateTime={event.startsAt}>{formatEventDate(event.startsAt, event.timeZone)}</time> ·{' '}
           {event.venue.name}, {event.venue.city}
         </p>
-        <OrderLines lines={order.lines} currency={event.currency} totalLabel="Total paid" totalCents={order.totalCents} />
+        <OrderLines lines={order.lines} currency={event.currency} totalLabel="Total paid" totalCents={order.totalCents} discount={order.discount} />
         <p className="muted">
           Tickets for {order.buyer.name} ({order.buyer.email})
         </p>

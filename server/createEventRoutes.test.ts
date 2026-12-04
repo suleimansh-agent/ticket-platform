@@ -3,6 +3,7 @@
 import type { AddressInfo } from 'node:net'
 import express from 'express'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { InMemoryDiscountRepository } from '../src/data/InMemoryDiscountRepository.ts'
 import { InMemoryEventRepository } from '../src/data/InMemoryEventRepository.ts'
 import { InMemoryOrderRepository } from '../src/data/InMemoryOrderRepository.ts'
 import type { OrganizerRepository } from '../src/data/OrganizerRepository.ts'
@@ -46,6 +47,7 @@ beforeAll(async () => {
       events,
       organizers: {} as OrganizerRepository,
       orders: new InMemoryOrderRepository(),
+      discounts: new InMemoryDiscountRepository(),
       render,
       now: () => new Date('2026-12-01T12:00:00Z'),
     }),

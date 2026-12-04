@@ -34,6 +34,9 @@ export function OrganizerEventList({ events }: { events: OrganizerEventSummary[]
             <a className="button button--secondary button--small" href={`/organizer/events/${encodeURIComponent(event.id)}/sales`}>
               Sales<span className="visually-hidden"> {event.name}</span>
             </a>
+            <a className="button button--secondary button--small" href={`/organizer/events/${encodeURIComponent(event.id)}/discounts`}>
+              Discounts<span className="visually-hidden"> {event.name}</span>
+            </a>
             <a className="button button--secondary button--small" href={`/organizer/events/${encodeURIComponent(event.id)}/check-in`}>
               Check in<span className="visually-hidden"> {event.name}</span>
             </a>

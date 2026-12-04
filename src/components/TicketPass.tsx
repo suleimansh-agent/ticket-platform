@@ -39,7 +39,7 @@ export function TicketPass({ order, qrRows }: TicketPassProps) {
           )}
         </div>
 
-        <OrderLines lines={order.lines} currency={event.currency} totalLabel="Total paid" totalCents={order.totalCents} />
+        <OrderLines lines={order.lines} currency={event.currency} totalLabel="Total paid" totalCents={order.totalCents} discount={order.discount} />
         <p className="muted">
           Tickets for {order.buyer.name} ({order.buyer.email})
         </p>

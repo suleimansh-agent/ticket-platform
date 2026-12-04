@@ -1,18 +1,20 @@
-// Organizer area: sessions, the form POSTs (sign up, sign in, sign out, create and edit events, check-in) and the
-// sales and attendees CSV downloads.
+// Organizer area: sessions, the form POSTs (sign up, sign in, sign out, create and edit events, discount codes,
+// check-in) and the sales and attendees CSV downloads.
 // Pages themselves are rendered by Vike; when a form has errors, the same page is rendered again
 // with `formState` so it shows the submitted values and messages.
 import express, { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express'
 import { dummyPasswordHash, hashPassword, verifyPassword } from '../src/auth/password.ts'
+import type { DiscountRepository } from '../src/data/DiscountRepository.ts'
 import type { EventRepository } from '../src/data/EventRepository.ts'
 import type { OrderRepository } from '../src/data/OrderRepository.ts'
 import type { OrganizerRepository } from '../src/data/OrganizerRepository.ts'
 import type { Organizer } from '../src/data/types.ts'
 import { readLoginForm, readSignupForm } from '../src/organizer/accountForms.ts'
+import { readDiscountForm, validateDiscountForm } from '../src/organizer/discountForm.ts'
 import { applyEventEdit, readEventForm, validateEventForm } from '../src/organizer/eventForm.ts'
 import { eventIdCandidates, field, safeNextPath, type FormErrors, type FormState } from '../src/organizer/forms.ts'
 import { attendeesCsv, attendeesCsvFileName, loadEventAttendees } from '../src/organizer/attendees.ts'
-import { loadEventSales, salesCsv, salesCsvFileName, searchOrders } from '../src/organizer/sales.ts'
+import { loadEventSales, ownEvent, salesCsv, salesCsvFileName, searchOrders } from '../src/organizer/sales.ts'
 import { checkInOrder, type CheckInOutcome } from '../src/orders/checkIn.ts'
 
 export const SESSION_COOKIE = 'tixly_session'
@@ -76,11 +78,19 @@ export interface OrganizerRoutesOptions {
   events: EventRepository
   organizers: OrganizerRepository
   orders: OrderRepository
+  discounts: DiscountRepository
   render: RenderPage
   now?: () => Date
 }
 
-export function organizerRoutes({ events, organizers, orders, render, now = () => new Date() }: OrganizerRoutesOptions): Router {
+export function organizerRoutes({
+  events,
+  organizers,
+  orders,
+  discounts,
+  render,
+  now = () => new Date(),
+}: OrganizerRoutesOptions): Router {
   const router = Router()
   router.use('/organizer', sameOriginPosts, express.urlencoded({ extended: false, limit: '100kb' }))
 
@@ -165,6 +175,21 @@ export function organizerRoutes({ events, organizers, orders, render, now = () =
     })
     if (!saved) return render(req, res, next, editErrors && { formState: { values, errors: editErrors } })
     res.redirect(303, `/organizer?saved=${encodeURIComponent(saved.id)}`)
+  })
+
+  router.post('/organizer/events/:id/discounts', requireOrganizer, async (req, res, next) => {
+    const event = await ownEvent(events, String(req.params.id), currentOrganizer(res)!.id)
+    // Someone else's (or no) event: render the page, which answers 404 the same way for both.
+    if (!event) return render(req, res, next)
+    const values = readDiscountForm(req.body ?? {})
+    const result = validateDiscountForm(values, { eventId: event.id, timeZone: event.timeZone, now: now() })
+    if (!result.ok) return render(req, res, next, { formState: { values, errors: result.errors } })
+    if (!(await discounts.createCode(result.discount))) {
+      const errors = { code: `This event already has the code ${result.discount.code}. Pick another one.` }
+      return render(req, res, next, { formState: { values, errors } })
+    }
+    const path = `/organizer/events/${encodeURIComponent(event.id)}/discounts`
+    res.redirect(303, `${path}?created=${encodeURIComponent(result.discount.code)}`)
   })
 
   // Shows the result on the same page (no redirect), with the field empty and focused for the next ticket.
