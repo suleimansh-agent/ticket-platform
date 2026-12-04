@@ -19,12 +19,34 @@ Everything is server-side rendered.
 - [Vitest](https://vitest.dev) + Testing Library for tests
 - [pnpm](https://pnpm.io) as the package manager
 
-## Getting started
+## Run it locally
+
+Install first:
+
+- [Node.js](https://nodejs.org) **24 or newer** (`node --version` shows yours). Older versions won't work: the server
+  runs TypeScript directly and uses Node's built-in SQLite.
+- [pnpm](https://pnpm.io/installation), the package manager (the project uses pnpm 12).
+- [Git](https://git-scm.com), to get the code.
+
+Then:
 
 ```bash
+git clone https://github.com/suleimansh/ticket-platform.git
+cd ticket-platform
 pnpm install
-pnpm dev          # http://localhost:3000 with hot reload
+pnpm dev
 ```
+
+Open **http://localhost:3000** in your browser. You'll see the sample events, and you can buy tickets (the payment is
+fake) or create an organizer account at http://localhost:3000/organizer/signup. Pages reload as you edit the code.
+Stop the server with `Ctrl+C`.
+
+- The database is created and filled with sample events on first start, in `data/tixly.db`. Delete that file to
+  start over.
+- Port 3000 already in use? Pick another: `PORT=4000 pnpm dev`, then open http://localhost:4000.
+- If `pnpm install` lists packages "awaiting approval", you can ignore it: the app runs without approving them.
+
+Other scripts:
 
 | Script           | What it does                                              |
 | ---------------- | --------------------------------------------------------- |
