@@ -58,6 +58,25 @@ Other scripts:
 
 The server listens on `PORT` (default `3000`) and `HOST` (default `0.0.0.0`).
 
+## Project structure
+
+| Folder               | What lives there                                                                       |
+| -------------------- | -------------------------------------------------------------------------------------- |
+| `pages/`             | The pages: one folder per URL (Vike routing), each loading its data and rendering it   |
+| `server/`            | The Node/Express server, plus the form POSTs it handles (organizer area, My tickets)   |
+| `src/components/`    | React components the pages are built from                                              |
+| `src/data/`          | Storage: event, order and organizer repositories (SQLite, in-memory) and sample events |
+| `src/orders/`        | Placing orders, checking tickets in, QR codes                                          |
+| `src/organizer/`     | Organizer forms (reading and validating them) and sales reports                        |
+| `src/auth/`          | Password hashing                                                                       |
+| `src/lib/`           | Small helpers used in browser and server: checkout rules, seats, formatting, time      |
+| `src/test/`          | Shared test setup and fixtures (tests sit next to the code as `*.test.ts(x)`)          |
+| `public/`            | Static files served as they are (favicon)                                              |
+| `.github/workflows/` | CI: type-check, tests, build and a smoke test on every push and pull request           |
+| `data/`              | The SQLite database, created on first start (not in git)                               |
+
+File by file: see [Project layout](#project-layout) below.
+
 ## Project layout
 
 ```
