@@ -2,7 +2,7 @@ import type { EventSummary } from '../data/types'
 import { formatEventDate, formatPrice } from '../lib/format'
 
 export function EventList({ events }: { events: EventSummary[] }) {
-  if (events.length === 0) return <p className="empty">No upcoming events yet.</p>
+  if (events.length === 0) return <p className="empty">No events yet.</p>
   return (
     <ul className="event-grid">
       {events.map((event) => (

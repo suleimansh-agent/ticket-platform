@@ -47,6 +47,7 @@ describe('EventList', () => {
 
   it('shows a message when there are no events', () => {
     render(<EventList events={[]} />)
-    expect(screen.getByText('No upcoming events yet.')).toBeInTheDocument()
+    expect(screen.getByText('No events yet.')).toBeInTheDocument()
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
   })
 })
