@@ -305,3 +305,4 @@ then starts the production server and checks the home page, an event page and a 
 ## License
 
 [MIT](LICENSE)
+rename test
