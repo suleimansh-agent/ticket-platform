@@ -4,4 +4,4 @@ Open http://localhost:3000 in your browser; stop the server with `Ctrl+C`.
 
 See the README for more.
 
-You will recieve a ready line; the dev server needs Node 12.
+You will receive a ready line; the dev server needs Node 24 or newer.
