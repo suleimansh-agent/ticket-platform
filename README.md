@@ -58,6 +58,24 @@ Other scripts:
 
 The server listens on `PORT` (default `3000`) and `HOST` (default `0.0.0.0`).
 
+## Run the tests
+
+After `pnpm install`:
+
+```bash
+pnpm test          # run every test once
+pnpm test:watch    # keep running them as you edit
+```
+
+The tests use [Vitest](https://vitest.dev) and Testing Library and sit next to the code they check, as `*.test.ts`
+or `*.test.tsx` files in `src/`, `pages/` and `server/` (setup in `vitest.config.ts` and `src/test/setup.ts`). They
+don't need the dev server or the database: they use in-memory stores, and the server tests start their own server on
+a free port, so they also run while `pnpm dev` is running.
+
+- One file: `pnpm test src/orders/placeOrder.test.ts`, or part of its name: `pnpm test placeOrder`.
+- One test by name: `pnpm test -t "refuses sold-out types"`.
+- Type-check too with `pnpm typecheck`; CI runs both (plus a build) on every push and pull request.
+
 ## Project structure
 
 | Folder               | What lives there                                                                       |
