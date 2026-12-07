@@ -46,17 +46,20 @@ Stop the server with `Ctrl+C`.
 - Port 3000 already in use? Pick another: `PORT=4000 pnpm dev`, then open http://localhost:4000.
 - If `pnpm install` lists packages "awaiting approval", you can ignore it: the app runs without approving them.
 
-Other scripts:
-
-| Script           | What it does                                              |
-| ---------------- | --------------------------------------------------------- |
-| `pnpm dev`       | Dev server (Vite middleware, HMR)                         |
-| `pnpm build`     | Production build into `dist/`                             |
-| `pnpm start`     | Production server (run `pnpm build` first)                |
-| `pnpm test`      | Run the tests once (`pnpm test:watch` to keep watching)   |
-| `pnpm typecheck` | Type-check the whole project                              |
-
 The server listens on `PORT` (default `3000`) and `HOST` (default `0.0.0.0`).
+
+## Scripts
+
+Run each with `pnpm <script>` (as listed in `package.json`):
+
+| Script            | What it does                                                    |
+| ----------------- | --------------------------------------------------------------- |
+| `pnpm dev`        | Starts the dev server on port 3000, reloading pages as you edit |
+| `pnpm build`      | Builds the app for production into `dist/`                      |
+| `pnpm start`      | Starts the production server (run `pnpm build` first)           |
+| `pnpm typecheck`  | Type-checks the whole project with `tsc` (writes no files)      |
+| `pnpm test`       | Runs every test once (Vitest)                                   |
+| `pnpm test:watch` | Runs the tests and reruns them as you edit                      |
 
 ## Project structure
 
