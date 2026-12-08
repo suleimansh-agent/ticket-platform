@@ -308,3 +308,4 @@ then starts the production server and checks the home page, an event page and a 
 
 status test
 Test line, please ignore.
+You will recieve the test result here.
